@@ -4,15 +4,17 @@
 
 Official website and platform foundation for Ekop Designz Hub.
 
-## Current implementation
+## Implemented
 
-- Responsive public homepage based on the supplied prototype direction
-- Official black-and-cream logo asset with a lime-green digital interface accent
-- Mobile navigation, accessible skip link and reduced-motion support
-- Express server serving the static website
-- `GET /api/health` endpoint
-- Optional PostgreSQL connectivity, enabled only when `DATABASE_URL` is configured
-- Environment variable template and secret-safe Git ignore rules
+- Prototype-inspired responsive homepage with black, cream and lime-green brand direction
+- Uploaded brand identity recreated as a scalable SVG asset
+- Dedicated About, Services, Academy, Community, Portfolio and Contact pages
+- Responsive mobile navigation and accessible skip links
+- Reduced-motion support and lightweight scroll reveal effects
+- Express server serving the website from `public/`
+- `GET /api/health` endpoint with optional PostgreSQL connectivity
+- SEO metadata, sitemap and robots.txt
+- Environment template and secret-safe Git ignore rules
 
 ## Local development
 
@@ -28,7 +30,7 @@ npm run dev
 
 Visit http://localhost:3000.
 
-PostgreSQL is optional for this initial website milestone. Set `DATABASE_URL` when database-backed functionality is introduced. Never commit real credentials.
+PostgreSQL is optional for the current public website foundation. Set `DATABASE_URL` when database-backed functionality is introduced. Never commit real credentials.
 
 ## Scripts
 
@@ -41,15 +43,14 @@ PostgreSQL is optional for this initial website milestone. Set `DATABASE_URL` wh
 
 ## Deployment
 
-Deploy as a Node.js web service on Render or Railway. Set environment variables in the hosting provider dashboard. Use `npm install` for installation and `npm start` for the start command.
+The repository is prepared for a Node.js web service on Render or Railway. Configure environment variables in the hosting provider dashboard. Install command: `npm install`. Start command: `npm start`.
 
-## Roadmap
+## Next milestones
 
-1. Public website and responsive design system
-2. Dedicated About, Services, Products, Academy, Community, Events, Portfolio, Insights and Careers pages
-3. Secure authentication and user profiles
-4. PostgreSQL-backed content management and admin workspace
-5. Role-based permissions, analytics and publishing workflows
-6. Payments, learning journeys and community features
+1. Review and verify the public pages on a preview deployment
+2. Confirm official content, social links, courses, events and approved project case studies
+3. Add PostgreSQL schema and secure authentication
+4. Build CMS, admin workspace and role-based publishing
+5. Add user dashboards, community features and analytics
 
 Do not publish placeholder testimonials, client logos, project claims or performance metrics as verified facts.
