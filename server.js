@@ -97,10 +97,12 @@ app.get("/api/health", asyncRoute(async (_req, res) => {
 app.get("/api/content", dbRequired, asyncRoute(async (req, res) => {
   const type = req.query.type;
   if (type && !types.includes(type)) return res.status(400).json({ error: "Unknown content type." });
-  const search = String(req.query.q || "").trim().slice(0, 100);\n  const slug = String(req.query.slug || "").trim().slice(0, 160);
+  const search = String(req.query.q || "").trim().slice(0, 100);
+  const slug = String(req.query.slug || "").trim().slice(0, 160);
   const values = [];
   let where = "(status='published' OR status='scheduled') AND (published_at IS NULL OR published_at <= NOW())";
-  if (type) { values.push(type); where += " AND type=$" + values.length; }\n  if (slug) { values.push(slug); where += " AND slug=$" + values.length; }
+  if (type) { values.push(type); where += " AND type=$" + values.length; }
+  if (slug) { values.push(slug); where += " AND slug=$" + values.length; }
   if (search) {
     values.push("%" + search + "%");
     where += " AND (title ILIKE $" + values.length + " OR excerpt ILIKE $" + values.length + " OR body ILIKE $" + values.length + ")";
@@ -169,7 +171,7 @@ app.patch("/api/admin/content/:id", dbRequired, sessionRequired, adminRequired, 
   if (!types.includes(b.type) || !statuses.includes(b.status) || !String(b.title || "").trim()) return res.status(400).json({ error: "Check the content type, title and publishing status." });
   const result = await pool.query(
     "UPDATE content_items SET type=$1,title=$2,slug=$3,excerpt=$4,body=$5,cover_image_url=$6,video_url=$7,status=$8,published_at=CASE WHEN $8='published' THEN COALESCE($9::timestamptz,NOW()) ELSE $9::timestamptz END,metadata=$10,updated_by=$11,updated_at=NOW() WHERE id=$12 RETURNING *",
-    [b.type,String(b.title).trim().slice(0,180),slugify(b.slug || b.title),String(b.excerpt || "").slice(0,500),String(b.body || ""),String(b.cover_image_url || "").slice(0,1000),String(b.video_url || "").slice(0,1000),b.status,b.published_at || null,JSON.stringify(b.metadata && typeof b.metadata === "object" ? b.metadata : {}),req.session.admin.id,id]
+    [b.type,String(b.title).trim().slice(0,180),slugify(b.slug || b.title),String(b.excerpt || "").slice(0,500),String(b.body || ""),safeMediaUrl(b.cover_image_url),safeMediaUrl(b.video_url),b.status,b.published_at || null,JSON.stringify(b.metadata && typeof b.metadata === "object" ? b.metadata : {}),req.session.admin.id,id]
   );
   await writeAudit(req, "content.updated", id, { status:b.status, type:b.type });
   res.json({ item: result.rows[0] });
@@ -215,7 +217,8 @@ app.post("/api/admin/users", dbRequired, sessionRequired, adminRequired, superRe
   res.status(201).json({ user:result.rows[0] });
 }));
 
-app.get("/admin", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "admin.html")));\napp.get("/content/:slug", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "content.html")));
+app.get("/admin", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "admin.html")));
+app.get("/content/:slug", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "content.html")));
 app.use(express.static(PUBLIC_DIR, { extensions:["html"], maxAge:process.env.NODE_ENV === "production" ? "1h" : 0 }));
 app.get("*", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.html")));
 app.use((error, _req, res, _next) => {
