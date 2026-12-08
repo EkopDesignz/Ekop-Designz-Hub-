@@ -19,6 +19,8 @@ jobs:
           node --check server.js
           node --check auth.js
           node --check public/auth.js
+          node --check public/cms-public.js
+          node --check public/content.js
           node --check public/app.js
           node --check public/admin.js
           node --check public/explore.js
