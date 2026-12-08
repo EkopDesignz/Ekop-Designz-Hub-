@@ -69,10 +69,6 @@ function isFounderAdmin(admin) {
   const founderEmail = String(process.env.FOUNDER_EMAIL || "").trim().toLowerCase();
   return Boolean(founderEmail && admin && admin.role === "super_admin" && String(admin.email || "").toLowerCase() === founderEmail);
 }
-const founderRequired = (req, res, next) => {
-  if (!String(process.env.FOUNDER_EMAIL || "").trim()) return res.status(503).json({ error: "Founder authorization is not configured." });
-  return isFounderAdmin(req.session && req.session.admin) ? next() : res.status(403).json({ error: "Only the founder can authorize or revoke Super Admin access." });
-};
 function csrfRequired(req, res, next) {
   const origin = req.get("origin");
   const expected = req.protocol + "://" + req.get("host");
@@ -238,7 +234,10 @@ app.patch("/api/admin/users/:id", dbRequired, sessionRequired, adminRequired, su
       return res.status(400).json({ error: "Founder confirmation and an authorization reason of at least 8 characters are required." });
     }
   }
-  if (old.role === "super_admin" && requestedRole !== "super_admin") {
+  if (old.role === "super_admin" && requestedRole === "super_admin" && !active) {
+    return res.status(400).json({ error: "Revoke Super Admin authorization before disabling this account." });
+  }
+  if (old.role === "super_admin" && (requestedRole !== "super_admin" || !active)) {
     const count = await pool.query("SELECT COUNT(*)::int AS count FROM admin_users WHERE role='super_admin' AND is_active=TRUE");
     if (count.rows[0].count <= 1) return res.status(400).json({ error: "At least one active Super Admin must remain." });
   }
