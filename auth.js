@@ -1,5 +1,7 @@
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
+const rateLimit = require("express-rate-limit");
+const accountLimiter = rateLimit({windowMs:15*60*1000,limit:8,standardHeaders:"draft-8",legacyHeaders:false});
 
 function registerAuthRoutes(app, { pool, sessionReady, csrfRequired }) {
   const unavailable = (_req,res,next) => sessionReady ? next() : res.status(503).json({error:"Account services are not configured yet."});
@@ -11,7 +13,7 @@ function registerAuthRoutes(app, { pool, sessionReady, csrfRequired }) {
   const safeUser = u => ({id:u.id,email:u.email,displayName:u.display_name,provider:u.google_sub?"google":"password"});
   app.get("/api/auth/csrf", unavailable, csrfToken);
 
-  app.post("/api/auth/signup", unavailable, csrfRequired, asyncRoute(async(req,res)=>{
+  app.post("/api/auth/signup", unavailable, accountLimiter, csrfRequired, asyncRoute(async(req,res)=>{
     const b=req.body||{}, email=String(b.email||"").trim().toLowerCase(), name=String(b.display_name||"").trim(), password=String(b.password||"");
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!name||name.length>100||password.length<12||password.length>200)
       return res.status(400).json({error:"Enter a valid email, your name and a password of at least 12 characters."});
@@ -24,7 +26,7 @@ function registerAuthRoutes(app, { pool, sessionReady, csrfRequired }) {
     } catch(e) { if(e.code==="23505") return res.status(409).json({error:"An account with this email already exists. Sign in instead."}); throw e; }
   }));
 
-  app.post("/api/auth/login", unavailable, csrfRequired, asyncRoute(async(req,res)=>{
+  app.post("/api/auth/login", unavailable, accountLimiter, csrfRequired, asyncRoute(async(req,res)=>{
     const email=String((req.body||{}).email||"").trim().toLowerCase(), password=String((req.body||{}).password||"");
     const r=await pool.query("SELECT id,email,display_name,password_hash,google_sub,is_active FROM hub_members WHERE email=$1 LIMIT 1",[email]);
     const u=r.rows[0];
