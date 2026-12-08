@@ -110,5 +110,7 @@
   try{await request("/api/admin/users",{method:"POST",body:JSON.stringify(payload)});e.currentTarget.reset();notice("Administrator added.");await loadUsers();}
   catch(err){notice(err.message);}
  });
+ const authError=new URLSearchParams(location.search).get("auth_error");
+ if(authError) $("#loginMessage").textContent=authError==="google_not_configured"?"Google sign-in is not configured yet. Use email/password for now.":authError==="not_authorized"?"This Google account is not authorized for the Control Centre.":"Google sign-in could not be completed. Please try again.";
  check();
 })();
