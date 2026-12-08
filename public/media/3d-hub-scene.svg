@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 720" role="img" aria-labelledby="title desc">
+<title id="title">Ekop Designz three dimensional creative technology scene</title><desc id="desc">A sculptural lime and emerald 3D composition of spheres, cubes and rings floating in a dark studio.</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#172317"/><stop offset="1" stop-color="#080c08"/></linearGradient>
+ <radialGradient id="ball" cx="30%" cy="24%" r="75%"><stop stop-color="#f2ffd9"/><stop offset=".24" stop-color="#b9ef70"/><stop offset=".62" stop-color="#6b9e36"/><stop offset="1" stop-color="#213b1d"/></radialGradient>
+ <linearGradient id="cube" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e5ffb6"/><stop offset=".45" stop-color="#9dd75c"/><stop offset="1" stop-color="#47702b"/></linearGradient>
+ <linearGradient id="side" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#79ae42"/><stop offset="1" stop-color="#1e3a1a"/></linearGradient>
+ <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#edffcf"/><stop offset=".5" stop-color="#9ddc5a"/><stop offset="1" stop-color="#426e2a"/></linearGradient>
+ <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="24"/></filter>
+</defs>
+<rect width="900" height="720" rx="42" fill="url(#bg)"/>
+<g opacity=".13" stroke="#c8f18e"><path d="M0 580H900M0 620H900M0 660H900M140 0V720M220 0V720M300 0V720M380 0V720M460 0V720M540 0V720M620 0V720M700 0V720M780 0V720"/></g>
+<ellipse cx="480" cy="595" rx="270" ry="50" fill="#000" opacity=".55" filter="url(#shadow)"/>
+<g transform="translate(130 115)">
+ <path d="M310 65a188 188 0 1 0 0 376a188 188 0 0 0 0-376m0 46a142 142 0 1 1 0 284a142 142 0 0 1 0-284" fill="url(#ring)" fill-rule="evenodd" opacity=".95" transform="rotate(-23 310 253)"/>
+ <circle cx="520" cy="190" r="102" fill="url(#ball)"/>
+ <g transform="translate(95 230)">
+  <path d="M0 90L105 30L210 90L105 151Z" fill="#d9ffa0"/>
+  <path d="M0 90L105 151V275L0 212Z" fill="#65963b"/>
+  <path d="M105 151L210 90V212L105 275Z" fill="url(#side)"/>
+  <path d="M0 90L105 30L210 90L105 151Z" fill="url(#cube)" opacity=".9"/>
+ </g>
+ <circle cx="240" cy="70" r="40" fill="url(#ball)" opacity=".95"/>
+ <path d="M525 350l45-26 45 26-45 26z" fill="#e6ffc1"/>
+ <path d="M525 350v53l45 27v-54z" fill="#79ad45"/>
+ <path d="M570 376v54l45-27v-53z" fill="#2e4d22"/>
+</g>
+<text x="52" y="78" fill="#c7f18d" font-family="Arial,sans-serif" font-size="15" font-weight="700" letter-spacing="5">THINK / DESIGN / BUILD</text>
+<text x="52" y="670" fill="#f4f8ed" font-family="Arial,sans-serif" font-size="13" letter-spacing="3" opacity=".7">EKOP DESIGNZ HUB · CREATIVE TECHNOLOGY</text>
+</svg>
