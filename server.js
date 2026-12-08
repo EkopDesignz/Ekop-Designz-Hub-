@@ -1,101 +1,209 @@
 require("dotenv").config();
-
 const path = require("path");
+const crypto = require("crypto");
 const express = require("express");
 const cors = require("cors");
 const morgan = require("morgan");
+const helmet = require("helmet");
+const bcrypt = require("bcryptjs");
+const session = require("express-session");
+const PgSession = require("connect-pg-simple")(session);
+const rateLimit = require("express-rate-limit");
 const { Pool } = require("pg");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, "public");
-const pool = process.env.DATABASE_URL
-  ? new Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: process.env.PGSSL === "true" ? { rejectUnauthorized: false } : undefined,
-      max: 5,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 5000
-    })
-  : null;
-
-const allowedOrigins = (process.env.CORS_ORIGIN || "")
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+const pool = process.env.DATABASE_URL ? new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.PGSSL === "true" ? { rejectUnauthorized: false } : undefined,
+  max: 5, idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000
+}) : null;
+const allowedOrigins = (process.env.CORS_ORIGIN || "").split(",").map(x => x.trim()).filter(Boolean);
+const sessionSecret = process.env.SESSION_SECRET || "";
+const sessionReady = Boolean(pool && sessionSecret.length >= 32);
+const types = ["page","product","event","course","project","insight"];
+const statuses = ["draft","review","scheduled","published","archived"];
+const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: "draft-8", legacyHeaders: false });
 
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
+app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
+    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) return callback(null, true);
     return callback(new Error("Origin is not allowed by CORS"));
   }
 }));
 app.use(express.json({ limit: "1mb" }));
 app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
-
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   next();
 });
 
-app.get("/api/health", async (_req, res) => {
-  let database = "not-configured";
-  if (pool) {
-    try {
-      await pool.query("SELECT 1");
-      database = "connected";
-    } catch (error) {
-      database = "unavailable";
-      return res.status(503).json({
-        status: "degraded",
-        service: "ekop-designz-hub",
-        database,
-        timestamp: new Date().toISOString()
-      });
-    }
+if (sessionReady) {
+  app.use(session({
+    store: new PgSession({ pool, tableName: "user_sessions", createTableIfMissing: true, pruneSessionInterval: 15 }),
+    name: "edh_admin_session",
+    secret: sessionSecret,
+    resave: false,
+    saveUninitialized: false,
+    rolling: true,
+    cookie: { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 8 * 60 * 60 * 1000 }
+  }));
+}
+const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const dbRequired = (_req, res, next) => pool ? next() : res.status(503).json({ error: "Content services are not configured yet." });
+const sessionRequired = (_req, res, next) => sessionReady ? next() : res.status(503).json({ error: "Admin access is not configured. Add DATABASE_URL and a strong SESSION_SECRET." });
+const adminRequired = (req, res, next) => req.session && req.session.admin ? next() : res.status(401).json({ error: "Admin sign-in required." });
+const superRequired = (req, res, next) => req.session && req.session.admin && req.session.admin.role === "super_admin" ? next() : res.status(403).json({ error: "Super Admin permission required." });
+function csrfRequired(req, res, next) {
+  const origin = req.get("origin");
+  const expected = req.protocol + "://" + req.get("host");
+  if (origin && origin !== expected && !allowedOrigins.includes(origin)) return res.status(403).json({ error: "Request origin could not be verified." });
+  const token = req.get("x-csrf-token") || "";
+  const saved = req.session && req.session.csrfToken || "";
+  if (!token || !saved || token.length !== saved.length || !crypto.timingSafeEqual(Buffer.from(token), Buffer.from(saved))) {
+    return res.status(403).json({ error: "Security token expired. Refresh and try again." });
   }
+  next();
+}
+function slugify(value) {
+  return String(value || "").toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 160);
+}
+async function writeAudit(req, action, id, details) {
+  await pool.query(
+    "INSERT INTO audit_logs (admin_id,admin_email,action,content_id,details,ip_address) VALUES ($1,$2,$3,$4,$5,$6)",
+    [req.session.admin.id, req.session.admin.email, action, id || null, JSON.stringify(details || {}), req.ip]
+  );
+}
 
-  res.json({
-    status: "ok",
-    service: "ekop-designz-hub",
-    database,
-    timestamp: new Date().toISOString()
+app.get("/api/health", asyncRoute(async (_req, res) => {
+  let database = "not-configured";
+  if (pool) { await pool.query("SELECT 1"); database = "connected"; }
+  res.json({ status: "ok", service: "ekop-designz-hub", database, adminConfigured: sessionReady, timestamp: new Date().toISOString() });
+}));
+
+// Public visitors can read only published content. Drafts and admin metadata stay private.
+app.get("/api/content", dbRequired, asyncRoute(async (req, res) => {
+  const type = req.query.type;
+  if (type && !types.includes(type)) return res.status(400).json({ error: "Unknown content type." });
+  const search = String(req.query.q || "").trim().slice(0, 100);
+  const values = [];
+  let where = "status='published' AND (published_at IS NULL OR published_at <= NOW())";
+  if (type) { values.push(type); where += " AND type=$" + values.length; }
+  if (search) {
+    values.push("%" + search + "%");
+    where += " AND (title ILIKE $" + values.length + " OR excerpt ILIKE $" + values.length + " OR body ILIKE $" + values.length + ")";
+  }
+  values.push(Math.min(Math.max(Number(req.query.limit) || 30, 1), 60));
+  const result = await pool.query(
+    "SELECT id,type,title,slug,excerpt,body,cover_image_url,video_url,published_at,metadata,created_at,updated_at FROM content_items WHERE " + where + " ORDER BY COALESCE(published_at,created_at) DESC LIMIT $" + values.length,
+    values
+  );
+  res.json({ items: result.rows });
+}));
+
+app.get("/api/admin/csrf", dbRequired, sessionRequired, (req, res) => {
+  if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString("hex");
+  res.json({ csrfToken: req.session.csrfToken });
+});
+app.post("/api/admin/login", dbRequired, sessionRequired, limiter, csrfRequired, asyncRoute(async (req, res) => {
+  const email = String(req.body.email || "").trim().toLowerCase();
+  const password = String(req.body.password || "");
+  if (!email || !password || password.length > 200) return res.status(400).json({ error: "Enter your admin email and password." });
+  const found = await pool.query("SELECT id,email,password_hash,role,display_name,is_active FROM admin_users WHERE email=$1 LIMIT 1", [email]);
+  const user = found.rows[0];
+  const valid = user && user.is_active && await bcrypt.compare(password, user.password_hash);
+  if (!valid) return res.status(401).json({ error: "Email or password is incorrect." });
+  await new Promise((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
+  req.session.admin = { id: user.id, email: user.email, role: user.role, displayName: user.display_name };
+  req.session.csrfToken = crypto.randomBytes(32).toString("hex");
+  await pool.query("UPDATE admin_users SET last_login_at=NOW() WHERE id=$1", [user.id]);
+  res.json({ admin: req.session.admin, csrfToken: req.session.csrfToken });
+}));
+app.get("/api/admin/me", dbRequired, sessionRequired, adminRequired, (req, res) => res.json({ admin: req.session.admin, csrfToken: req.session.csrfToken }));
+app.post("/api/admin/logout", dbRequired, sessionRequired, adminRequired, csrfRequired, (req, res) => {
+  req.session.destroy(() => {
+    res.clearCookie("edh_admin_session", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
+    res.json({ ok: true });
   });
 });
 
-app.use(express.static(PUBLIC_DIR, {
-  extensions: ["html"],
-  maxAge: process.env.NODE_ENV === "production" ? "1h" : 0
+app.get("/api/admin/content", dbRequired, sessionRequired, adminRequired, asyncRoute(async (req, res) => {
+  const values = [];
+  let where = "TRUE";
+  if (types.includes(req.query.type)) { values.push(req.query.type); where += " AND type=$" + values.length; }
+  if (statuses.includes(req.query.status)) { values.push(req.query.status); where += " AND status=$" + values.length; }
+  const result = await pool.query("SELECT * FROM content_items WHERE " + where + " ORDER BY updated_at DESC LIMIT 200", values);
+  res.json({ items: result.rows });
+}));
+app.post("/api/admin/content", dbRequired, sessionRequired, adminRequired, csrfRequired, asyncRoute(async (req, res) => {
+  const b = req.body || {};
+  if (!types.includes(b.type) || !String(b.title || "").trim()) return res.status(400).json({ error: "Choose a content type and enter a title." });
+  const status = statuses.includes(b.status) ? b.status : "draft";
+  const slug = slugify(b.slug || b.title);
+  if (!slug) return res.status(400).json({ error: "A valid slug is required." });
+  const result = await pool.query(
+    "INSERT INTO content_items (type,title,slug,excerpt,body,cover_image_url,video_url,status,published_at,metadata,created_by,updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $8='published' THEN COALESCE($9::timestamptz,NOW()) ELSE $9::timestamptz END,$10,$11,$11) RETURNING *",
+    [b.type,String(b.title).trim().slice(0,180),slug,String(b.excerpt || "").slice(0,500),String(b.body || ""),String(b.cover_image_url || "").slice(0,1000),String(b.video_url || "").slice(0,1000),status,b.published_at || null,JSON.stringify(b.metadata && typeof b.metadata === "object" ? b.metadata : {}),req.session.admin.id]
+  );
+  await writeAudit(req, "content.created", result.rows[0].id, { type:b.type, title:b.title });
+  res.status(201).json({ item: result.rows[0] });
+}));
+app.patch("/api/admin/content/:id", dbRequired, sessionRequired, adminRequired, csrfRequired, asyncRoute(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "Invalid content id." });
+  const found = await pool.query("SELECT * FROM content_items WHERE id=$1", [id]);
+  if (!found.rowCount) return res.status(404).json({ error: "Content not found." });
+  const old = found.rows[0], b = Object.assign({}, old, req.body || {});
+  if (!types.includes(b.type) || !statuses.includes(b.status) || !String(b.title || "").trim()) return res.status(400).json({ error: "Check the content type, title and publishing status." });
+  const result = await pool.query(
+    "UPDATE content_items SET type=$1,title=$2,slug=$3,excerpt=$4,body=$5,cover_image_url=$6,video_url=$7,status=$8,published_at=CASE WHEN $8='published' THEN COALESCE($9::timestamptz,NOW()) ELSE $9::timestamptz END,metadata=$10,updated_by=$11,updated_at=NOW() WHERE id=$12 RETURNING *",
+    [b.type,String(b.title).trim().slice(0,180),slugify(b.slug || b.title),String(b.excerpt || "").slice(0,500),String(b.body || ""),String(b.cover_image_url || "").slice(0,1000),String(b.video_url || "").slice(0,1000),b.status,b.published_at || null,JSON.stringify(b.metadata && typeof b.metadata === "object" ? b.metadata : {}),req.session.admin.id,id]
+  );
+  await writeAudit(req, "content.updated", id, { status:b.status, type:b.type });
+  res.json({ item: result.rows[0] });
+}));
+app.delete("/api/admin/content/:id", dbRequired, sessionRequired, adminRequired, csrfRequired, asyncRoute(async (req, res) => {
+  const id = Number(req.params.id);
+  const result = await pool.query("UPDATE content_items SET status='archived',updated_by=$1,updated_at=NOW() WHERE id=$2 RETURNING id", [req.session.admin.id,id]);
+  if (!result.rowCount) return res.status(404).json({ error: "Content not found." });
+  await writeAudit(req, "content.archived", id, {});
+  res.json({ ok:true });
+}));
+app.get("/api/admin/users", dbRequired, sessionRequired, adminRequired, superRequired, asyncRoute(async (_req, res) => {
+  const result = await pool.query("SELECT id,email,display_name,role,is_active,last_login_at,created_at FROM admin_users ORDER BY created_at DESC");
+  res.json({ users:result.rows });
+}));
+app.post("/api/admin/users", dbRequired, sessionRequired, adminRequired, superRequired, csrfRequired, asyncRoute(async (req, res) => {
+  const b = req.body || {}, email = String(b.email || "").trim().toLowerCase(), name = String(b.display_name || "").trim(), password = String(b.password || "");
+  const role = b.role === "super_admin" ? "super_admin" : "admin";
+  if (!email || !name || password.length < 14) return res.status(400).json({ error: "Provide an email, display name and password of at least 14 characters." });
+  const hash = await bcrypt.hash(password, 12);
+  const result = await pool.query("INSERT INTO admin_users (email,display_name,password_hash,role) VALUES ($1,$2,$3,$4) RETURNING id,email,display_name,role,is_active,created_at", [email,name,hash,role]);
+  await writeAudit(req, "admin.created", null, { email, role });
+  res.status(201).json({ user:result.rows[0] });
 }));
 
-app.get("*", (_req, res) => {
-  res.sendFile(path.join(PUBLIC_DIR, "index.html"));
-});
-
+app.get("/admin", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "admin.html")));
+app.use(express.static(PUBLIC_DIR, { extensions:["html"], maxAge:process.env.NODE_ENV === "production" ? "1h" : 0 }));
+app.get("*", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.html")));
 app.use((error, _req, res, _next) => {
   console.error("Request error:", error.message);
   if (res.headersSent) return;
-  const status = error.message === "Origin is not allowed by CORS" ? 403 : 500;
-  res.status(status).json({ error: status === 403 ? "Request origin is not allowed" : "Internal server error" });
+  const status = error.code === "23505" ? 409 : error.message === "Origin is not allowed by CORS" ? 403 : 500;
+  res.status(status).json({ error: status === 409 ? "That slug or email is already in use." : status === 403 ? "Request origin is not allowed." : "Internal server error." });
 });
-
-const server = app.listen(PORT, () => {
-  console.log(`Ekop Designz Hub is listening on port ${PORT}`);
-});
-
+const server = app.listen(PORT, () => console.log("Ekop Designz Hub listening on port " + PORT));
 async function shutdown(signal) {
-  console.log(`${signal} received. Shutting down gracefully.`);
-  server.close(async () => {
-    if (pool) await pool.end();
-    process.exit(0);
-  });
+  console.log(signal + " received. Shutting down gracefully.");
+  server.close(async () => { if (pool) await pool.end(); process.exit(0); });
   setTimeout(() => process.exit(1), 10000).unref();
 }
-
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
