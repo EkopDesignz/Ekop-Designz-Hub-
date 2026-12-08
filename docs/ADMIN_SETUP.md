@@ -23,15 +23,15 @@ Run `npm run db:migrate` once after setting `DATABASE_URL`. This creates the adm
 
 ## Provision the first Super Admin
 
-Set `ADMIN_EMAIL`, `ADMIN_NAME`, `FOUNDER_EMAIL` and a strong `ADMIN_PASSWORD` (at least 14 characters) in a secure shell or one-time deployment environment, then run `npm run admin:create`. For the initial setup, `ADMIN_EMAIL` must exactly match `FOUNDER_EMAIL`; that account is assigned Super Admin. The script never overwrites an existing account. Remove the one-time bootstrap variables after provisioning, but keep `FOUNDER_EMAIL` configured.
+Use the one-time founder setup page at `/admin/setup`. Before opening it, set a unique `FOUNDER_SETUP_TOKEN` of at least 32 characters in the hosting provider's private environment settings. The founder email must match `FOUNDER_EMAIL` exactly. Submit the token, display name and a unique password of at least 14 characters through the HTTPS setup page. The server creates the first Super Admin only when the admin table is empty, uses a database advisory lock to prevent concurrent first-account creation, hashes the password with bcrypt and records a bootstrap audit event. The setup endpoint becomes permanently unavailable once any administrator account exists.
 
-Remove the one-time bootstrap variables after provisioning.
+After successful setup, remove `FOUNDER_SETUP_TOKEN` from the hosting environment. Keep `FOUNDER_EMAIL` configured. Do not send the setup token or password through chat, email or source control.
 
 ## Publishing workflow
 
 Content types: pages, products, events, courses, projects and insights.
 
-Statuses: Draft, Review, Scheduled, Published and Archived. Scheduled items become publicly visible after their publish time. Public APIs expose published content only. Admin endpoints require an authenticated session and CSRF token.
+Statuses: Draft, Review, Scheduled, Published and Archived. Scheduled items become publicly visible after their publish time. Public APIs expose published content only. Admin endpoints require an authenticated session and CSRF token. Each protected request re-checks the account's active state and current role in PostgreSQL so disabled or demoted users lose access even when an older session cookie remains.
 
 ## Roles
 
