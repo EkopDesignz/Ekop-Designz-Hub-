@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS content_items (
   excerpt VARCHAR(500) NOT NULL DEFAULT '',
   body TEXT NOT NULL DEFAULT '',
   cover_image_url TEXT NOT NULL DEFAULT '',
+  cover_image_key TEXT NOT NULL DEFAULT '',
   video_url TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','review','scheduled','published','archived')),
   published_at TIMESTAMPTZ,
@@ -39,3 +40,5 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS audit_logs_created_idx ON audit_logs(created_at DESC);
+
+ALTER TABLE content_items ADD COLUMN IF NOT EXISTS cover_image_key TEXT NOT NULL DEFAULT '';
