@@ -9,6 +9,7 @@ Set these variables in the hosting provider's private environment settings:
 - `DATABASE_URL`: PostgreSQL connection string.
 - `PGSSL=true` when the database provider requires TLS.
 - `SESSION_SECRET`: unique, random value with at least 32 characters. Keep it private.
+- `FOUNDER_EMAIL`: the founder's exact administrator email; only this account can authorize or revoke Super Admin status.
 - `NODE_ENV=production`.
 - `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` and `AWS_S3_BUCKET=uploads` for private Neon Object Storage.
 - `NEON_AI_GATEWAY_TOKEN` and `NEON_AI_GATEWAY_BASE_URL` are provisioned for future server-side AI features.
@@ -22,7 +23,7 @@ Run `npm run db:migrate` once after setting `DATABASE_URL`. This creates the adm
 
 ## Provision the first Super Admin
 
-Set `ADMIN_EMAIL`, `ADMIN_NAME` and a strong `ADMIN_PASSWORD` (at least 14 characters) in a secure shell or one-time deployment environment, then run `npm run admin:create`. The first account is assigned Super Admin. Later accounts are assigned Admin unless created through the Super Admin team screen. The script never overwrites an existing account.
+Set `ADMIN_EMAIL`, `ADMIN_NAME`, `FOUNDER_EMAIL` and a strong `ADMIN_PASSWORD` (at least 14 characters) in a secure shell or one-time deployment environment, then run `npm run admin:create`. For the initial setup, `ADMIN_EMAIL` must exactly match `FOUNDER_EMAIL`; that account is assigned Super Admin. The script never overwrites an existing account. Remove the one-time bootstrap variables after provisioning, but keep `FOUNDER_EMAIL` configured.
 
 Remove the one-time bootstrap variables after provisioning.
 
@@ -35,7 +36,8 @@ Statuses: Draft, Review, Scheduled, Published and Archived. Scheduled items beco
 ## Roles
 
 - Admin: create, edit, publish and archive content.
-- Super Admin: all Admin permissions, administrator access management and audit history.
+- Super Admin: all Admin permissions, ordinary Admin account management and audit history. Super Admins cannot grant or revoke Super Admin status.
+- Founder-authorized Super Admin: the Super Admin account whose email matches `FOUNDER_EMAIL`. Only this account can explicitly authorize or revoke another Super Admin. Each authorization change requires typed confirmation and a recorded reason; all changes are written to the audit log.
 
 ## Security notes
 
