@@ -74,3 +74,28 @@
 :root[data-theme="dark"] .navlinks a[aria-current="page"]:not(.navbutton){color:var(--lime)}
 .image-banner h2 em{font-style:normal;color:var(--lime)}
 .image-banner .eyebrow{color:var(--lime)}
+
+/* Explore mega menu */
+.nav-dropdown{position:relative}
+.nav-drop-trigger{border:0;background:transparent;color:inherit;font:600 13px var(--body);cursor:pointer;padding:12px 0}
+.nav-drop-trigger span{margin-left:5px;color:#79aa3e}
+.mega-menu{position:absolute;top:calc(100% + 22px);left:50%;transform:translate(-50%,12px);width:min(680px,calc(100vw - 48px));padding:22px;display:grid;grid-template-columns:1.05fr 1fr 1fr;gap:24px;background:#fff;color:#171b15;border:1px solid #e5e9df;box-shadow:0 24px 70px #10170d20;border-radius:10px;opacity:0;visibility:hidden;transition:opacity .2s ease,transform .2s ease,visibility .2s}
+.nav-dropdown:hover .mega-menu,.nav-dropdown:focus-within .mega-menu,.nav-dropdown.expanded .mega-menu{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.mega-intro{background:#172015;color:#fff;padding:20px;border-radius:7px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;min-height:190px}
+.mega-intro>span,.mega-links>span{font-size:9px;font-weight:800;letter-spacing:1.7px;color:#82b84b}
+.mega-intro strong{font:800 25px/.98 var(--display);letter-spacing:-1.4px}
+.mega-intro a{font-size:11px;color:var(--lime);font-weight:700}
+.mega-links{display:flex;flex-direction:column;gap:13px;padding:8px 0}
+.mega-links>a{font-size:13px;font-weight:800}
+.mega-links>a small{display:block;font-size:10px;font-weight:400;color:#778071;margin-top:4px}
+.mega-links>a:hover{color:#63972e}
+:root[data-theme="dark"] .mega-menu{background:#171d14;color:#f4f7ef;border-color:#394432}
+:root[data-theme="dark"] .mega-links>a small{color:#a6b09e}
+@media(max-width:900px){
+ .nav-dropdown{width:100%}.nav-drop-trigger{width:100%;text-align:left;padding:13px 0;font-size:14px}
+ .mega-menu{position:static;display:none;transform:none;width:100%;padding:12px 0;background:transparent;color:inherit;border:0;box-shadow:none;grid-template-columns:1fr 1fr;gap:12px}
+ .nav-dropdown:hover .mega-menu,.nav-dropdown:focus-within .mega-menu,.nav-dropdown.expanded .mega-menu{display:grid;opacity:1;visibility:visible;transform:none}
+ .mega-intro{grid-column:1/-1;min-height:120px}
+ .mega-links{gap:10px}
+ :root[data-theme="dark"] .mega-menu{background:transparent}
+}
