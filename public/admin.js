@@ -33,7 +33,7 @@
  }
  function edit(item){
   const f=$("#contentForm");f.reset();f.elements.id.value=item?item.id:"";
-  ["type","status","title","slug","excerpt","body","cover_image_url","video_url"].forEach(k=>{f.elements[k].value=item?(item[k]||""):(k==="type"?"page":k==="status"?"draft":"");});
+  ["type","status","title","slug","excerpt","body","cover_image_url","cover_image_key","video_url"].forEach(k=>{f.elements[k].value=item?(item[k]||""):(k==="type"?"page":k==="status"?"draft":"");});
   f.elements.published_at.value=item&&item.published_at?new Date(item.published_at).toISOString().slice(0,16):"";
   $("#editorTitle").textContent=item?"Edit and refine content.":"Create something useful.";$("#editorMessage").textContent="";showView("create");
  }
@@ -66,6 +66,19 @@
   payload.published_at=payload.published_at?new Date(payload.published_at).toISOString():null;
   try{await request(id?"/api/admin/content/"+id:"/api/admin/content",{method:id?"PATCH":"POST",body:JSON.stringify(payload)});$("#editorMessage").textContent="Saved successfully.";notice("Your content has been saved.");await loadContent();showView("content");}
   catch(err){$("#editorMessage").textContent=err.message;}
+ });
+ $("#uploadCoverBtn").addEventListener("click",async()=>{
+  const file=$("#coverImageFile").files[0],message=$("#uploadMessage"),button=$("#uploadCoverBtn");
+  if(!file){message.textContent="Choose an image before uploading.";return;}
+  if(file.size>10*1024*1024){message.textContent="This image is larger than 10 MB.";return;}
+  button.disabled=true;message.textContent="Uploading securely to Neon Object Storage…";
+  try{
+   const result=await request("/api/admin/uploads",{method:"POST",headers:{"Content-Type":file.type},body:file});
+   $("#contentForm").elements.cover_image_key.value=result.key;
+   $("#contentForm").elements.cover_image_url.value="";
+   message.textContent="Image uploaded and attached to this content. Save the content to publish the change.";
+  }catch(error){message.textContent=error.message;}
+  finally{button.disabled=false;}
  });
  ["filterType","filterStatus"].forEach(id=>$("#"+id).addEventListener("change",()=>loadContent().catch(e=>notice(e.message))));
  $("#searchContent").addEventListener("input",renderContent);
