@@ -97,10 +97,10 @@ app.get("/api/health", asyncRoute(async (_req, res) => {
 app.get("/api/content", dbRequired, asyncRoute(async (req, res) => {
   const type = req.query.type;
   if (type && !types.includes(type)) return res.status(400).json({ error: "Unknown content type." });
-  const search = String(req.query.q || "").trim().slice(0, 100);
+  const search = String(req.query.q || "").trim().slice(0, 100);\n  const slug = String(req.query.slug || "").trim().slice(0, 160);
   const values = [];
   let where = "(status='published' OR status='scheduled') AND (published_at IS NULL OR published_at <= NOW())";
-  if (type) { values.push(type); where += " AND type=$" + values.length; }
+  if (type) { values.push(type); where += " AND type=$" + values.length; }\n  if (slug) { values.push(slug); where += " AND slug=$" + values.length; }
   if (search) {
     values.push("%" + search + "%");
     where += " AND (title ILIKE $" + values.length + " OR excerpt ILIKE $" + values.length + " OR body ILIKE $" + values.length + ")";
@@ -181,9 +181,29 @@ app.delete("/api/admin/content/:id", dbRequired, sessionRequired, adminRequired,
   await writeAudit(req, "content.archived", id, {});
   res.json({ ok:true });
 }));
+app.get("/api/admin/audit", dbRequired, sessionRequired, adminRequired, superRequired, asyncRoute(async (_req, res) => {
+  const result = await pool.query("SELECT id,admin_email,action,content_id,details,ip_address,created_at FROM audit_logs ORDER BY created_at DESC LIMIT 150");
+  res.json({ logs: result.rows });
+}));
 app.get("/api/admin/users", dbRequired, sessionRequired, adminRequired, superRequired, asyncRoute(async (_req, res) => {
   const result = await pool.query("SELECT id,email,display_name,role,is_active,last_login_at,created_at FROM admin_users ORDER BY created_at DESC");
   res.json({ users:result.rows });
+}));
+app.patch("/api/admin/users/:id", dbRequired, sessionRequired, adminRequired, superRequired, csrfRequired, asyncRoute(async (req, res) => {
+  const id = Number(req.params.id), body = req.body || {};
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "Invalid administrator id." });
+  if (id === Number(req.session.admin.id)) return res.status(400).json({ error: "You cannot change your own access from this screen." });
+  const current = await pool.query("SELECT id,email,role,is_active FROM admin_users WHERE id=$1", [id]);
+  if (!current.rowCount) return res.status(404).json({ error: "Administrator not found." });
+  const old = current.rows[0], role = body.role === "super_admin" ? "super_admin" : body.role === "admin" ? "admin" : old.role;
+  const active = typeof body.is_active === "boolean" ? body.is_active : old.is_active;
+  if (old.role === "super_admin" && (role !== "super_admin" || !active)) {
+    const count = await pool.query("SELECT COUNT(*)::int AS count FROM admin_users WHERE role='super_admin' AND is_active=TRUE");
+    if (count.rows[0].count <= 1) return res.status(400).json({ error: "At least one active Super Admin must remain." });
+  }
+  const result = await pool.query("UPDATE admin_users SET role=$1,is_active=$2,updated_at=NOW() WHERE id=$3 RETURNING id,email,display_name,role,is_active,last_login_at,created_at", [role,active,id]);
+  await writeAudit(req, "admin.access_updated", null, { target_email: old.email, role, is_active: active });
+  res.json({ user: result.rows[0] });
 }));
 app.post("/api/admin/users", dbRequired, sessionRequired, adminRequired, superRequired, csrfRequired, asyncRoute(async (req, res) => {
   const b = req.body || {}, email = String(b.email || "").trim().toLowerCase(), name = String(b.display_name || "").trim(), password = String(b.password || "");
@@ -195,7 +215,7 @@ app.post("/api/admin/users", dbRequired, sessionRequired, adminRequired, superRe
   res.status(201).json({ user:result.rows[0] });
 }));
 
-app.get("/admin", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "admin.html")));
+app.get("/admin", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "admin.html")));\napp.get("/content/:slug", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "content.html")));
 app.use(express.static(PUBLIC_DIR, { extensions:["html"], maxAge:process.env.NODE_ENV === "production" ? "1h" : 0 }));
 app.get("*", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.html")));
 app.use((error, _req, res, _next) => {
