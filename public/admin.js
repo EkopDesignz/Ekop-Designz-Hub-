@@ -43,7 +43,7 @@
   try{
    const d=await request("/api/admin/users");
    $("#userList").innerHTML=d.users.map(u=>{
-    const isSelf=String(u.id)===String(currentAdmin.id),isFounderAccount=u.email.toLowerCase()===String(currentAdmin.email).toLowerCase()&&currentAdmin.isFounder;
+    const isSelf=String(u.id)===String(currentAdmin.id),isFounderAccount=Boolean(u.is_founder);
     let actions="";
     if(!isSelf&&!isFounderAccount&&u.role==="admin") actions+='<button data-user-active="'+u.id+'" data-active="'+(!u.is_active)+'">'+(u.is_active?"Disable":"Enable")+'</button>';
     if(currentAdmin.isFounder&&!isSelf&&!isFounderAccount&&u.role==="admin") actions+='<button data-authorize="'+u.id+'">Authorize Super Admin</button>';
