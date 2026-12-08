@@ -65,6 +65,14 @@ const dbRequired = (_req, res, next) => pool ? next() : res.status(503).json({ e
 const sessionRequired = (_req, res, next) => sessionReady ? next() : res.status(503).json({ error: "Admin access is not configured. Add DATABASE_URL and a strong SESSION_SECRET." });
 const adminRequired = (req, res, next) => req.session && req.session.admin ? next() : res.status(401).json({ error: "Admin sign-in required." });
 const superRequired = (req, res, next) => req.session && req.session.admin && req.session.admin.role === "super_admin" ? next() : res.status(403).json({ error: "Super Admin permission required." });
+function isFounderAdmin(admin) {
+  const founderEmail = String(process.env.FOUNDER_EMAIL || "").trim().toLowerCase();
+  return Boolean(founderEmail && admin && admin.role === "super_admin" && String(admin.email || "").toLowerCase() === founderEmail);
+}
+const founderRequired = (req, res, next) => {
+  if (!String(process.env.FOUNDER_EMAIL || "").trim()) return res.status(503).json({ error: "Founder authorization is not configured." });
+  return isFounderAdmin(req.session && req.session.admin) ? next() : res.status(403).json({ error: "Only the founder can authorize or revoke Super Admin access." });
+};
 function csrfRequired(req, res, next) {
   const origin = req.get("origin");
   const expected = req.protocol + "://" + req.get("host");
@@ -136,12 +144,12 @@ app.post("/api/admin/login", dbRequired, sessionRequired, limiter, csrfRequired,
   const valid = user && user.is_active && await bcrypt.compare(password, user.password_hash);
   if (!valid) return res.status(401).json({ error: "Email or password is incorrect." });
   await new Promise((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
-  req.session.admin = { id: user.id, email: user.email, role: user.role, displayName: user.display_name };
+  req.session.admin = { id: user.id, email: user.email, role: user.role, displayName: user.display_name, isFounder: isFounderAdmin(user) };
   req.session.csrfToken = crypto.randomBytes(32).toString("hex");
   await pool.query("UPDATE admin_users SET last_login_at=NOW() WHERE id=$1", [user.id]);
   res.json({ admin: req.session.admin, csrfToken: req.session.csrfToken });
 }));
-app.get("/api/admin/me", dbRequired, sessionRequired, adminRequired, (req, res) => res.json({ admin: req.session.admin, csrfToken: req.session.csrfToken }));
+app.get("/api/admin/me", dbRequired, sessionRequired, adminRequired, (req, res) => res.json({ admin: { ...req.session.admin, isFounder: isFounderAdmin(req.session.admin) }, csrfToken: req.session.csrfToken }));
 app.post("/api/admin/logout", dbRequired, sessionRequired, adminRequired, csrfRequired, (req, res) => {
   req.session.destroy(() => {
     res.clearCookie("edh_admin_session", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
@@ -210,25 +218,43 @@ app.get("/api/admin/users", dbRequired, sessionRequired, adminRequired, superReq
   res.json({ users:result.rows });
 }));
 app.patch("/api/admin/users/:id", dbRequired, sessionRequired, adminRequired, superRequired, csrfRequired, asyncRoute(async (req, res) => {
-  const id = Number(req.params.id), body = req.body || {};
+  const id = Number(req.params.id), body = req.body || {}, actorIsFounder = isFounderAdmin(req.session.admin);
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "Invalid administrator id." });
   if (id === Number(req.session.admin.id)) return res.status(400).json({ error: "You cannot change your own access from this screen." });
   const current = await pool.query("SELECT id,email,role,is_active FROM admin_users WHERE id=$1", [id]);
   if (!current.rowCount) return res.status(404).json({ error: "Administrator not found." });
-  const old = current.rows[0], role = body.role === "super_admin" ? "super_admin" : body.role === "admin" ? "admin" : old.role;
+  const old = current.rows[0];
+  if (String(old.email).toLowerCase() === String(process.env.FOUNDER_EMAIL || "").trim().toLowerCase()) {
+    return res.status(403).json({ error: "The founder account is protected from team-level access changes." });
+  }
+  const requestedRole = body.role === "super_admin" || body.role === "admin" ? body.role : old.role;
   const active = typeof body.is_active === "boolean" ? body.is_active : old.is_active;
-  if (old.role === "super_admin" && (role !== "super_admin" || !active)) {
+  if (old.role === "super_admin" && !actorIsFounder) return res.status(403).json({ error: "Only the founder can change another Super Admin's authorization." });
+  if (requestedRole !== old.role && !actorIsFounder) return res.status(403).json({ error: "Only the founder can authorize or revoke Super Admin access." });
+  if (requestedRole !== old.role) {
+    const expectedConfirmation = requestedRole === "super_admin" ? "AUTHORIZE SUPER ADMIN" : "REVOKE SUPER ADMIN";
+    const reason = String(body.authorization_reason || "").trim();
+    if (body.founder_confirmation !== expectedConfirmation || reason.length < 8) {
+      return res.status(400).json({ error: "Founder confirmation and an authorization reason of at least 8 characters are required." });
+    }
+  }
+  if (old.role === "super_admin" && requestedRole !== "super_admin") {
     const count = await pool.query("SELECT COUNT(*)::int AS count FROM admin_users WHERE role='super_admin' AND is_active=TRUE");
     if (count.rows[0].count <= 1) return res.status(400).json({ error: "At least one active Super Admin must remain." });
   }
-  const result = await pool.query("UPDATE admin_users SET role=$1,is_active=$2,updated_at=NOW() WHERE id=$3 RETURNING id,email,display_name,role,is_active,last_login_at,created_at", [role,active,id]);
-  await writeAudit(req, "admin.access_updated", null, { target_email: old.email, role, is_active: active });
+  const result = await pool.query("UPDATE admin_users SET role=$1,is_active=$2,updated_at=NOW() WHERE id=$3 RETURNING id,email,display_name,role,is_active,last_login_at,created_at", [requestedRole,active,id]);
+  const action = old.role !== requestedRole
+    ? (requestedRole === "super_admin" ? "super_admin.authorized" : "super_admin.revoked")
+    : "admin.access_updated";
+  await writeAudit(req, action, null, { target_email: old.email, previous_role: old.role, role: requestedRole, is_active: active, authorization_reason: body.authorization_reason || null });
   res.json({ user: result.rows[0] });
 }));
 app.post("/api/admin/users", dbRequired, sessionRequired, adminRequired, superRequired, csrfRequired, asyncRoute(async (req, res) => {
   const b = req.body || {}, email = String(b.email || "").trim().toLowerCase(), name = String(b.display_name || "").trim(), password = String(b.password || "");
-  const role = b.role === "super_admin" ? "super_admin" : "admin";
+  if (b.role === "super_admin") return res.status(403).json({ error: "New Super Admin access must be explicitly authorized by the founder after the account is created." });
+  const role = "admin";
   if (!email || !name || password.length < 14) return res.status(400).json({ error: "Provide an email, display name and password of at least 14 characters." });
+  if (email === String(process.env.FOUNDER_EMAIL || "").trim().toLowerCase()) return res.status(400).json({ error: "The founder email is reserved for the founder account." });
   const hash = await bcrypt.hash(password, 12);
   const result = await pool.query("INSERT INTO admin_users (email,display_name,password_hash,role) VALUES ($1,$2,$3,$4) RETURNING id,email,display_name,role,is_active,created_at", [email,name,hash,role]);
   await writeAudit(req, "admin.created", null, { email, role });
