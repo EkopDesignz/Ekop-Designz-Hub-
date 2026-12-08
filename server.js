@@ -63,7 +63,27 @@ if (sessionReady) {
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const dbRequired = (_req, res, next) => pool ? next() : res.status(503).json({ error: "Content services are not configured yet." });
 const sessionRequired = (_req, res, next) => sessionReady ? next() : res.status(503).json({ error: "Admin access is not configured. Add DATABASE_URL and a strong SESSION_SECRET." });
-const adminRequired = (req, res, next) => req.session && req.session.admin ? next() : res.status(401).json({ error: "Admin sign-in required." });
+const adminRequired = (req, res, next) => {
+  if (!req.session || !req.session.admin) return res.status(401).json({ error: "Admin sign-in required." });
+  // Re-check the account on every protected request so disabled or demoted users
+  // lose access immediately, even if an older session cookie is still valid.
+  pool.query("SELECT id,email,role,display_name,is_active FROM admin_users WHERE id=$1 LIMIT 1", [req.session.admin.id])
+    .then(result => {
+      const user = result.rows[0];
+      if (!user || !user.is_active) {
+        return req.session.destroy(() => res.status(401).json({ error: "This administrator account is inactive. Sign in is no longer available." }));
+      }
+      req.session.admin = {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        displayName: user.display_name,
+        isFounder: isFounderAdmin(user)
+      };
+      next();
+    })
+    .catch(next);
+};
 const superRequired = (req, res, next) => req.session && req.session.admin && req.session.admin.role === "super_admin" ? next() : res.status(403).json({ error: "Super Admin permission required." });
 function isFounderAdmin(admin) {
   const founderEmail = String(process.env.FOUNDER_EMAIL || "").trim().toLowerCase();
@@ -210,7 +230,7 @@ app.get("/api/admin/audit", dbRequired, sessionRequired, adminRequired, superReq
   res.json({ logs: result.rows });
 }));
 app.get("/api/admin/users", dbRequired, sessionRequired, adminRequired, superRequired, asyncRoute(async (_req, res) => {
-  const result = await pool.query("SELECT id,email,display_name,role,is_active,last_login_at,created_at FROM admin_users ORDER BY created_at DESC");
+  const result = await pool.query("SELECT id,email,display_name,role,is_active,last_login_at,created_at,(LOWER(email)=LOWER($1)) AS is_founder FROM admin_users ORDER BY created_at DESC", [process.env.FOUNDER_EMAIL || ""]);
   res.json({ users:result.rows });
 }));
 app.patch("/api/admin/users/:id", dbRequired, sessionRequired, adminRequired, superRequired, csrfRequired, asyncRoute(async (req, res) => {
