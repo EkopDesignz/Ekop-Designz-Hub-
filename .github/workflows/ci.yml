@@ -1,7 +1,7 @@
 name: Website CI
 on:
   push:
-    branches: [main, feature/admin-cms-foundation]
+    branches: [main, feature/admin-cms-foundation, feature/cms-public-integration]
   pull_request:
     branches: [main]
 jobs:
@@ -17,6 +17,8 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check server.js
+          node --check auth.js
+          node --check public/auth.js
           node --check public/app.js
           node --check public/admin.js
           node --check public/explore.js
