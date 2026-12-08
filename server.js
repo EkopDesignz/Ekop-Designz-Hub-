@@ -329,6 +329,7 @@ app.post("/api/admin/users", dbRequired, sessionRequired, adminRequired, superRe
   res.status(201).json({ user:result.rows[0] });
 }));
 
+app.get("/admin/setup", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "setup.html")));
 app.get("/admin", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "admin.html")));
 app.get("/content/:slug", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "content.html")));
 app.use(express.static(PUBLIC_DIR, { extensions:["html"], maxAge:process.env.NODE_ENV === "production" ? "1h" : 0 }));
