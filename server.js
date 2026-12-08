@@ -149,15 +149,14 @@ app.post("/api/admin/logout", dbRequired, sessionRequired, adminRequired, csrfRe
   });
 });
 
-app.post("/api/admin/uploads/presign", dbRequired, sessionRequired, adminRequired, csrfRequired, asyncRoute(async (req, res) => {
+app.post("/api/admin/uploads", dbRequired, sessionRequired, adminRequired, csrfRequired, express.raw({ type: ["image/jpeg","image/png","image/webp","image/avif"], limit: "10mb" }), asyncRoute(async (req, res) => {
   if (!storage) return res.status(503).json({ error: "Media storage is not configured." });
-  const contentType = String(req.body.contentType || "").toLowerCase();
-  const size = Number(req.body.size || 0);
-  const allowed = { "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp", "image/avif":"avif" };
-  if (!allowed[contentType] || !Number.isFinite(size) || size < 1 || size > 10 * 1024 * 1024) return res.status(400).json({ error: "Choose a JPG, PNG, WebP or AVIF image under 10 MB." });
-  const key = "cms/" + crypto.randomUUID() + "." + allowed[contentType];
-  const uploadUrl = await getSignedUrl(storage, new PutObjectCommand({ Bucket: process.env.AWS_S3_BUCKET, Key: key, ContentType: contentType, ContentLength: size }), { expiresIn: 300 });
-  res.json({ key, uploadUrl, contentType });
+  const contentType = String(req.get("content-type") || "").toLowerCase();
+  const extensions = { "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp", "image/avif":"avif" };
+  if (!extensions[contentType] || !Buffer.isBuffer(req.body) || req.body.length < 1 || req.body.length > 10 * 1024 * 1024) return res.status(400).json({ error: "Choose a JPG, PNG, WebP or AVIF image under 10 MB." });
+  const key = "cms/" + crypto.randomUUID() + "." + extensions[contentType];
+  await storage.send(new PutObjectCommand({ Bucket: process.env.AWS_S3_BUCKET, Key: key, Body: req.body, ContentType: contentType }));
+  res.status(201).json({ key });
 }));
 
 app.get("/api/admin/content", dbRequired, sessionRequired, adminRequired, asyncRoute(async (req, res) => {
