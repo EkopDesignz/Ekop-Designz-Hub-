@@ -12,6 +12,7 @@ const rateLimit = require("express-rate-limit");
 const { Pool } = require("pg");
 const { S3Client, PutObjectCommand, GetObjectCommand } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
+const { registerAuthRoutes } = require("./auth");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -108,6 +109,8 @@ function safeMediaUrl(value) {
 function slugify(value) {
   return String(value || "").toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 160);
 }
+registerAuthRoutes(app, { pool, sessionReady, csrfRequired });
+
 async function writeAudit(req, action, id, details) {
   await pool.query(
     "INSERT INTO audit_logs (admin_id,admin_email,action,content_id,details,ip_address) VALUES ($1,$2,$3,$4,$5,$6)",
