@@ -56,5 +56,32 @@
   } else {
     targets.forEach((node) => node.classList.add("visible"));
   }
+
+  const currentPath = window.location.pathname.replace(/\/$/, "/index.html");
+  document.querySelectorAll("#navlinks a[href]").forEach((link) => {
+    const href = link.getAttribute("href");
+    if (href && href.startsWith("/") && href === currentPath) {
+      link.setAttribute("aria-current", "page");
+    }
+  });
+  document.querySelectorAll(".backtop").forEach((link) => {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+    });
+  });
+  const progress = document.createElement("div");
+  progress.className = "scroll-progress";
+  progress.setAttribute("aria-hidden", "true");
+  document.body.appendChild(progress);
+  const updateProgress = () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const amount = max > 0 ? (window.scrollY / max) * 100 : 0;
+    progress.style.width = amount + "%";
+  };
+  window.addEventListener("scroll", updateProgress, { passive: true });
+  window.addEventListener("resize", updateProgress);
+  updateProgress();
+
   document.querySelectorAll("[data-current-year]").forEach((node) => node.textContent = new Date().getFullYear());
 })();
