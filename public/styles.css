@@ -99,3 +99,9 @@
  .mega-links{gap:10px}
  :root[data-theme="dark"] .mega-menu{background:transparent}
 }
+
+.hero-art-3d{position:relative;overflow:visible;perspective:1000px}
+.hero-art-3d .hero-3d-image{display:block;width:100%;height:100%;min-height:430px;object-fit:cover;border-radius:18px;box-shadow:0 28px 70px #17271725;transform:rotateY(-7deg) rotateX(3deg);animation:hero3dFloat 8s ease-in-out infinite}
+@keyframes hero3dFloat{50%{transform:translateY(-12px) rotateY(2deg) rotateX(-1deg)}}
+@media(max-width:700px){.hero-art-3d .hero-3d-image{min-height:300px;transform:none}}
+@media(prefers-reduced-motion:reduce){.hero-art-3d .hero-3d-image{animation:none;transform:none}}
