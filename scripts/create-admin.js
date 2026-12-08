@@ -1,12 +1,16 @@
 require("dotenv").config();
 const bcrypt = require("bcryptjs");
 const { Pool } = require("pg");
-const required = ["DATABASE_URL","ADMIN_EMAIL","ADMIN_NAME","ADMIN_PASSWORD"];
+const required = ["DATABASE_URL","ADMIN_EMAIL","ADMIN_NAME","ADMIN_PASSWORD","FOUNDER_EMAIL"];
 for (const key of required) {
   if (!process.env[key]) {
     console.error("Missing required environment variable: " + key);
     process.exit(1);
   }
+}
+if (process.env.ADMIN_EMAIL.trim().toLowerCase() !== process.env.FOUNDER_EMAIL.trim().toLowerCase()) {
+  console.error("The initial Super Admin email must match FOUNDER_EMAIL.");
+  process.exit(1);
 }
 if (process.env.ADMIN_PASSWORD.length < 14) {
   console.error("ADMIN_PASSWORD must be at least 14 characters.");
