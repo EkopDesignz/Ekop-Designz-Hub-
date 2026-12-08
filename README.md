@@ -2,55 +2,38 @@
 
 **Think Tech. Create Impact.**
 
-Official website and platform foundation for Ekop Designz Hub.
+Ekop Designz Hub is a creative technology and innovation hub focused on turning ideas into meaningful digital experiences, products and opportunities.
 
-## Implemented
+We bring together design, software development, technology education and community to help individuals and organisations imagine, create and build for the future.
 
-- Prototype-inspired responsive homepage with black, cream and lime-green brand direction
-- Uploaded brand identity recreated as a scalable SVG asset
-- Dedicated About, Services, Academy, Community, Portfolio and Contact pages
-- Responsive mobile navigation and accessible skip links
-- Reduced-motion support and lightweight scroll reveal effects
-- Express server serving the website from `public/`
-- `GET /api/health` endpoint with optional PostgreSQL connectivity
-- SEO metadata, sitemap and robots.txt
-- Environment template and secret-safe Git ignore rules
+## What We Do
 
-## Local development
+- **Digital Experiences** — Designing and building modern websites, platforms and user-focused digital products.
+- **Creative Design** — Developing visual identities, digital graphics and thoughtful design experiences.
+- **Software & Technology** — Creating practical software solutions and exploring innovative technologies.
+- **Learning & Development** — Encouraging practical technology education, skill development and project-based learning.
+- **Community & Collaboration** — Connecting creative minds, developers, learners and innovators to share knowledge and build together.
 
-Requirements: Node.js 18 or newer.
+## Our Vision
 
-```bash
-git clone https://github.com/EkopDesignz/Ekop-Designz-Hub-.git
-cd Ekop-Designz-Hub-
-npm install
-cp .env.example .env
-npm run dev
-```
+To create an ecosystem where creativity, technology and collaboration empower people to transform ideas into real-world impact.
 
-Visit http://localhost:3000.
+## Our Approach
 
-PostgreSQL is optional for the current public website foundation. Set `DATABASE_URL` when database-backed functionality is introduced. Never commit real credentials.
+**Think. Design. Build. Launch. Grow.**
 
-## Scripts
+We believe good ideas deserve thoughtful design, useful technology and the opportunity to make a difference.
 
-- `npm start` — production server
-- `npm run dev` — development server with nodemon
+## Explore Ekop Designz Hub
 
-## API
+Visit our official website:
 
-- `GET /api/health` — reports application and optional database status
+**https://www.ekopdesignzhub.org/**
 
-## Deployment
+For enquiries and collaborations:
 
-The repository is prepared for a Node.js web service on Render or Railway. Configure environment variables in the hosting provider dashboard. Install command: `npm install`. Start command: `npm start`.
+**cs@ekopdesignzhub.org**
 
-## Next milestones
+---
 
-1. Review and verify the public pages on a preview deployment
-2. Confirm official content, social links, courses, events and approved project case studies
-3. Add PostgreSQL schema and secure authentication
-4. Build CMS, admin workspace and role-based publishing
-5. Add user dashboards, community features and analytics
-
-Do not publish placeholder testimonials, client logos, project claims or performance metrics as verified facts.
+© Ekop Designz Hub. Think Tech. Create Impact.
