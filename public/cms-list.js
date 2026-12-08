@@ -6,7 +6,8 @@
   const target=section.querySelector("[data-cms-items]");
   if(!target)return;
   try{
-   const response=await fetch("/api/content"+(type==="all"?"":"?type="+encodeURIComponent(type))+"&limit=12".replace("?&","?"));
+   const query=type==="all"?"?limit=12":"?type="+encodeURIComponent(type)+"&limit=12";
+   const response=await fetch("/api/content"+query);
    if(!response.ok)throw new Error("Content service unavailable");
    const data=await response.json();
    const items=(data.items||[]).slice(0,12);
