@@ -72,6 +72,11 @@ function csrfRequired(req, res, next) {
   }
   next();
 }
+function safeMediaUrl(value) {
+  const raw = String(value || "").trim();
+  if (raw.startsWith("/") && !raw.startsWith("//")) return raw.slice(0,1000);
+  try { const parsed = new URL(raw); return parsed.protocol === "https:" ? parsed.toString().slice(0,1000) : ""; } catch (_) { return ""; }
+}
 function slugify(value) {
   return String(value || "").toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 160);
 }
@@ -94,7 +99,7 @@ app.get("/api/content", dbRequired, asyncRoute(async (req, res) => {
   if (type && !types.includes(type)) return res.status(400).json({ error: "Unknown content type." });
   const search = String(req.query.q || "").trim().slice(0, 100);
   const values = [];
-  let where = "status='published' AND (published_at IS NULL OR published_at <= NOW())";
+  let where = "(status='published' OR status='scheduled') AND (published_at IS NULL OR published_at <= NOW())";
   if (type) { values.push(type); where += " AND type=$" + values.length; }
   if (search) {
     values.push("%" + search + "%");
@@ -150,7 +155,7 @@ app.post("/api/admin/content", dbRequired, sessionRequired, adminRequired, csrfR
   if (!slug) return res.status(400).json({ error: "A valid slug is required." });
   const result = await pool.query(
     "INSERT INTO content_items (type,title,slug,excerpt,body,cover_image_url,video_url,status,published_at,metadata,created_by,updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $8='published' THEN COALESCE($9::timestamptz,NOW()) ELSE $9::timestamptz END,$10,$11,$11) RETURNING *",
-    [b.type,String(b.title).trim().slice(0,180),slug,String(b.excerpt || "").slice(0,500),String(b.body || ""),String(b.cover_image_url || "").slice(0,1000),String(b.video_url || "").slice(0,1000),status,b.published_at || null,JSON.stringify(b.metadata && typeof b.metadata === "object" ? b.metadata : {}),req.session.admin.id]
+    [b.type,String(b.title).trim().slice(0,180),slug,String(b.excerpt || "").slice(0,500),String(b.body || ""),safeMediaUrl(b.cover_image_url),safeMediaUrl(b.video_url),status,b.published_at || null,JSON.stringify(b.metadata && typeof b.metadata === "object" ? b.metadata : {}),req.session.admin.id]
   );
   await writeAudit(req, "content.created", result.rows[0].id, { type:b.type, title:b.title });
   res.status(201).json({ item: result.rows[0] });
