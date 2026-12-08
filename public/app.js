@@ -84,4 +84,24 @@
   updateProgress();
 
   document.querySelectorAll("[data-current-year]").forEach((node) => node.textContent = new Date().getFullYear());
+
+  // Accessible Explore mega menu.
+  if (nav && !nav.querySelector(".nav-dropdown")) {
+    const dropdown = document.createElement("div");
+    dropdown.className = "nav-dropdown";
+    dropdown.innerHTML = '<button class="nav-drop-trigger" type="button" aria-expanded="false">Explore <span aria-hidden="true">⌄</span></button><div class="mega-menu"><div class="mega-intro"><span>THE HUB</span><strong>Ideas move<br>when people<br>make things.</strong><a href="/explore.html">Explore the hub ↗</a></div><div class="mega-links"><span>DISCOVER</span><a href="/products.html">Products <small>Digital tools & initiatives</small></a><a href="/events.html">Events <small>Meet, learn & connect</small></a><a href="/academy.html">Academy <small>Skills & learning paths</small></a></div><div class="mega-links"><span>GET INSPIRED</span><a href="/portfolio.html">Our work <small>Projects & experiments</small></a><a href="/insights.html">Insights <small>Ideas, notes & stories</small></a><a href="/community.html">Community <small>People building together</small></a></div></div>';
+    const trigger = dropdown.querySelector(".nav-drop-trigger");
+    trigger.addEventListener("click", () => {
+      const open = trigger.getAttribute("aria-expanded") !== "true";
+      trigger.setAttribute("aria-expanded", String(open));
+      dropdown.classList.toggle("expanded", open);
+    });
+    document.addEventListener("click", event => {
+      if (!dropdown.contains(event.target)) {
+        trigger.setAttribute("aria-expanded", "false");
+        dropdown.classList.remove("expanded");
+      }
+    });
+    nav.insertBefore(dropdown, nav.querySelector(".navbutton") || null);
+  }
 })();
