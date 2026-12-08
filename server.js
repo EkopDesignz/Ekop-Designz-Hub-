@@ -100,7 +100,7 @@ app.get("/api/content", dbRequired, asyncRoute(async (req, res) => {
   const search = String(req.query.q || "").trim().slice(0, 100);
   const slug = String(req.query.slug || "").trim().slice(0, 160);
   const values = [];
-  let where = "(status='published' OR status='scheduled') AND (published_at IS NULL OR published_at <= NOW())";
+  let where = "((status='published' AND (published_at IS NULL OR published_at <= NOW())) OR (status='scheduled' AND published_at IS NOT NULL AND published_at <= NOW()))";
   if (type) { values.push(type); where += " AND type=$" + values.length; }
   if (slug) { values.push(slug); where += " AND slug=$" + values.length; }
   if (search) {
