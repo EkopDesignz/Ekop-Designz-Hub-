@@ -4,7 +4,9 @@
   "private": true,
   "description": "Ekop Designz Hub public website and secure content platform",
   "main": "server.js",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
@@ -21,9 +23,14 @@
     "express-session": "^1.18.1",
     "helmet": "^8.0.0",
     "morgan": "^1.10.0",
-    "pg": "^8.13.1"
+    "pg": "^8.13.1",
+    "@neon/config": "^1.13.0",
+    "@aws-sdk/client-s3": "^3.900.0",
+    "@aws-sdk/s3-request-presigner": "^3.900.0"
   },
-  "devDependencies": { "nodemon": "^3.1.9" },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  },
   "author": "EkopDesignz",
   "license": "MIT"
 }
