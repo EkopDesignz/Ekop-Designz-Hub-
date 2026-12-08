@@ -151,6 +151,55 @@ app.get("/api/admin/csrf", dbRequired, sessionRequired, (req, res) => {
   if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString("hex");
   res.json({ csrfToken: req.session.csrfToken });
 });
+
+// One-time founder bootstrap. It is available only while the admin table is empty.
+app.post("/api/admin/setup", dbRequired, sessionRequired, csrfRequired, asyncRoute(async (req, res) => {
+  const expectedToken = String(process.env.FOUNDER_SETUP_TOKEN || "");
+  const suppliedToken = String((req.body || {}).setup_token || "");
+  if (expectedToken.length < 32) return res.status(503).json({ error: "Founder setup is not enabled. Configure a one-time setup token first." });
+  const expected = Buffer.from(expectedToken);
+  const supplied = Buffer.from(suppliedToken);
+  if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) {
+    return res.status(403).json({ error: "The setup token is invalid." });
+  }
+  const founderEmail = String(process.env.FOUNDER_EMAIL || "").trim().toLowerCase();
+  const email = String((req.body || {}).email || "").trim().toLowerCase();
+  const displayName = String((req.body || {}).display_name || "").trim();
+  const password = String((req.body || {}).password || "");
+  if (!founderEmail || email !== founderEmail) return res.status(403).json({ error: "Use the configured founder email address." });
+  if (!displayName || password.length < 14 || password.length > 200) return res.status(400).json({ error: "Enter your display name and a password between 14 and 200 characters." });
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(71930420261208)");
+    const count = await client.query("SELECT COUNT(*)::int AS count FROM admin_users");
+    if (count.rows[0].count !== 0) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "Founder setup has already been completed. Sign in at the control centre." });
+    }
+    const passwordHash = await bcrypt.hash(password, 12);
+    const inserted = await client.query(
+      "INSERT INTO admin_users (email,display_name,password_hash,role) VALUES ($1,$2,$3,'super_admin') RETURNING id,email,display_name,role,is_active",
+      [email, displayName, passwordHash]
+    );
+    const user = inserted.rows[0];
+    await client.query(
+      "INSERT INTO audit_logs (admin_id,admin_email,action,details,ip_address) VALUES ($1,$2,'founder.bootstrap',$3,$4)",
+      [user.id, user.email, JSON.stringify({ role: "super_admin", method: "one_time_setup" }), req.ip]
+    );
+    await client.query("COMMIT");
+    await new Promise((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
+    req.session.admin = { id:user.id, email:user.email, role:user.role, displayName:user.display_name, isFounder:true };
+    req.session.csrfToken = crypto.randomBytes(32).toString("hex");
+    res.status(201).json({ admin:req.session.admin, csrfToken:req.session.csrfToken });
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch (_) {}
+    throw error;
+  } finally {
+    client.release();
+  }
+}));
 app.post("/api/admin/login", dbRequired, sessionRequired, limiter, csrfRequired, asyncRoute(async (req, res) => {
   const email = String(req.body.email || "").trim().toLowerCase();
   const password = String(req.body.password || "");
