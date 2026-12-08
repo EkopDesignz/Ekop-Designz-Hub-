@@ -10,6 +10,8 @@ const session = require("express-session");
 const PgSession = require("connect-pg-simple")(session);
 const rateLimit = require("express-rate-limit");
 const { Pool } = require("pg");
+const { S3Client, PutObjectCommand, GetObjectCommand } = require("@aws-sdk/client-s3");
+const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -22,6 +24,8 @@ const pool = process.env.DATABASE_URL ? new Pool({
 const allowedOrigins = (process.env.CORS_ORIGIN || "").split(",").map(x => x.trim()).filter(Boolean);
 const sessionSecret = process.env.SESSION_SECRET || "";
 const sessionReady = Boolean(pool && sessionSecret.length >= 32);
+const storageReady = Boolean(process.env.AWS_ENDPOINT_URL_S3 && process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY && process.env.AWS_S3_BUCKET);
+const storage = storageReady ? new S3Client({ region: process.env.AWS_REGION || "eu-central-1", endpoint: process.env.AWS_ENDPOINT_URL_S3, forcePathStyle: true, credentials: { accessKeyId: process.env.AWS_ACCESS_KEY_ID, secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY } }) : null;
 const types = ["page","product","event","course","project","insight"];
 const statuses = ["draft","review","scheduled","published","archived"];
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: "draft-8", legacyHeaders: false });
@@ -109,10 +113,14 @@ app.get("/api/content", dbRequired, asyncRoute(async (req, res) => {
   }
   values.push(Math.min(Math.max(Number(req.query.limit) || 30, 1), 60));
   const result = await pool.query(
-    "SELECT id,type,title,slug,excerpt,body,cover_image_url,video_url,published_at,metadata,created_at,updated_at FROM content_items WHERE " + where + " ORDER BY COALESCE(published_at,created_at) DESC LIMIT $" + values.length,
+    "SELECT id,type,title,slug,excerpt,body,cover_image_url,cover_image_key,video_url,published_at,metadata,created_at,updated_at FROM content_items WHERE " + where + " ORDER BY COALESCE(published_at,created_at) DESC LIMIT $" + values.length,
     values
   );
-  res.json({ items: result.rows });
+  const items = await Promise.all(result.rows.map(async item => {
+    if (item.cover_image_key && storage) item.cover_image_url = await getSignedUrl(storage, new GetObjectCommand({ Bucket: process.env.AWS_S3_BUCKET, Key: item.cover_image_key }), { expiresIn: 900 });
+    return item;
+  }));
+  res.json({ items });
 }));
 
 app.get("/api/admin/csrf", dbRequired, sessionRequired, (req, res) => {
@@ -141,6 +149,17 @@ app.post("/api/admin/logout", dbRequired, sessionRequired, adminRequired, csrfRe
   });
 });
 
+app.post("/api/admin/uploads/presign", dbRequired, sessionRequired, adminRequired, csrfRequired, asyncRoute(async (req, res) => {
+  if (!storage) return res.status(503).json({ error: "Media storage is not configured." });
+  const contentType = String(req.body.contentType || "").toLowerCase();
+  const size = Number(req.body.size || 0);
+  const allowed = { "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp", "image/avif":"avif" };
+  if (!allowed[contentType] || !Number.isFinite(size) || size < 1 || size > 10 * 1024 * 1024) return res.status(400).json({ error: "Choose a JPG, PNG, WebP or AVIF image under 10 MB." });
+  const key = "cms/" + crypto.randomUUID() + "." + allowed[contentType];
+  const uploadUrl = await getSignedUrl(storage, new PutObjectCommand({ Bucket: process.env.AWS_S3_BUCKET, Key: key, ContentType: contentType, ContentLength: size }), { expiresIn: 300 });
+  res.json({ key, uploadUrl, contentType });
+}));
+
 app.get("/api/admin/content", dbRequired, sessionRequired, adminRequired, asyncRoute(async (req, res) => {
   const values = [];
   let where = "TRUE";
@@ -156,8 +175,8 @@ app.post("/api/admin/content", dbRequired, sessionRequired, adminRequired, csrfR
   const slug = slugify(b.slug || b.title);
   if (!slug) return res.status(400).json({ error: "A valid slug is required." });
   const result = await pool.query(
-    "INSERT INTO content_items (type,title,slug,excerpt,body,cover_image_url,video_url,status,published_at,metadata,created_by,updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $8='published' THEN COALESCE($9::timestamptz,NOW()) ELSE $9::timestamptz END,$10,$11,$11) RETURNING *",
-    [b.type,String(b.title).trim().slice(0,180),slug,String(b.excerpt || "").slice(0,500),String(b.body || ""),safeMediaUrl(b.cover_image_url),safeMediaUrl(b.video_url),status,b.published_at || null,JSON.stringify(b.metadata && typeof b.metadata === "object" ? b.metadata : {}),req.session.admin.id]
+    "INSERT INTO content_items (type,title,slug,excerpt,body,cover_image_url,cover_image_key,video_url,status,published_at,metadata,created_by,updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,CASE WHEN $9='published' THEN COALESCE($10::timestamptz,NOW()) ELSE $10::timestamptz END,$11,$12,$12) RETURNING *",
+    [b.type,String(b.title).trim().slice(0,180),slug,String(b.excerpt || "").slice(0,500),String(b.body || ""),safeMediaUrl(b.cover_image_url),String(b.cover_image_key || "").slice(0, 300),safeMediaUrl(b.video_url),status,b.published_at || null,JSON.stringify(b.metadata && typeof b.metadata === "object" ? b.metadata : {}),req.session.admin.id]
   );
   await writeAudit(req, "content.created", result.rows[0].id, { type:b.type, title:b.title });
   res.status(201).json({ item: result.rows[0] });
@@ -170,8 +189,8 @@ app.patch("/api/admin/content/:id", dbRequired, sessionRequired, adminRequired, 
   const old = found.rows[0], b = Object.assign({}, old, req.body || {});
   if (!types.includes(b.type) || !statuses.includes(b.status) || !String(b.title || "").trim()) return res.status(400).json({ error: "Check the content type, title and publishing status." });
   const result = await pool.query(
-    "UPDATE content_items SET type=$1,title=$2,slug=$3,excerpt=$4,body=$5,cover_image_url=$6,video_url=$7,status=$8,published_at=CASE WHEN $8='published' THEN COALESCE($9::timestamptz,NOW()) ELSE $9::timestamptz END,metadata=$10,updated_by=$11,updated_at=NOW() WHERE id=$12 RETURNING *",
-    [b.type,String(b.title).trim().slice(0,180),slugify(b.slug || b.title),String(b.excerpt || "").slice(0,500),String(b.body || ""),safeMediaUrl(b.cover_image_url),safeMediaUrl(b.video_url),b.status,b.published_at || null,JSON.stringify(b.metadata && typeof b.metadata === "object" ? b.metadata : {}),req.session.admin.id,id]
+    "UPDATE content_items SET type=$1,title=$2,slug=$3,excerpt=$4,body=$5,cover_image_url=$6,cover_image_key=$7,video_url=$8,status=$9,published_at=CASE WHEN $9='published' THEN COALESCE($10::timestamptz,NOW()) ELSE $10::timestamptz END,metadata=$11,updated_by=$12,updated_at=NOW() WHERE id=$13 RETURNING *",
+    [b.type,String(b.title).trim().slice(0,180),slugify(b.slug || b.title),String(b.excerpt || "").slice(0,500),String(b.body || ""),safeMediaUrl(b.cover_image_url),String(b.cover_image_key || "").slice(0, 300),safeMediaUrl(b.video_url),b.status,b.published_at || null,JSON.stringify(b.metadata && typeof b.metadata === "object" ? b.metadata : {}),req.session.admin.id,id]
   );
   await writeAudit(req, "content.updated", id, { status:b.status, type:b.type });
   res.json({ item: result.rows[0] });
