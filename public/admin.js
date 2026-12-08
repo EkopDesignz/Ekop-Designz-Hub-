@@ -18,8 +18,9 @@
  async function getCsrf(){const d=await request("/api/admin/csrf");csrfToken=d.csrfToken;}
  async function enter(admin){
   currentAdmin=admin;$("#loginPanel").hidden=true;$("#workspace").hidden=false;
-  $("#adminIdentity").textContent=admin.displayName+" · "+admin.role.replace("_"," ");$("#logoutBtn").hidden=false;
+  $("#adminIdentity").textContent=admin.displayName+" · "+admin.role.replace("_"," ")+(admin.isFounder?" · Founder":"");$("#logoutBtn").hidden=false;
   if(admin.role==="super_admin"){document.querySelectorAll(".super-only").forEach(el=>el.hidden=false);await loadUsers();}
+  $("#userForm").querySelector('[name="role"]').value="admin";
   await loadContent();showView("content");
  }
  async function check(){try{const d=await request("/api/admin/me");csrfToken=d.csrfToken;await enter(d.admin);}catch(_){try{await getCsrf();}catch(e){$("#loginMessage").textContent=e.message;}}}
@@ -41,7 +42,14 @@
   if(!currentAdmin||currentAdmin.role!=="super_admin")return;
   try{
    const d=await request("/api/admin/users");
-   $("#userList").innerHTML=d.users.map(u=>'<article class="content-row"><div><h3>'+safe(u.display_name)+'</h3><p>'+safe(u.email)+' · Last sign-in: '+(u.last_login_at?new Date(u.last_login_at).toLocaleString():"Never")+'</p></div><div class="row-actions"><span class="tag">'+safe(u.role.replace("_"," "))+(u.is_active?"":" · disabled")+'</span><button data-user-role="'+u.id+'" data-role="'+(u.role==="super_admin"?"admin":"super_admin")+'">'+(u.role==="super_admin"?"Make Admin":"Make Super Admin")+'</button><button data-user-active="'+u.id+'" data-active="'+(!u.is_active)+'">'+(u.is_active?"Disable":"Enable")+'</button></div></article>').join("")||"<p>No administrators yet.</p>";
+   $("#userList").innerHTML=d.users.map(u=>{
+    const isSelf=String(u.id)===String(currentAdmin.id),isFounderAccount=u.email.toLowerCase()===String(currentAdmin.email).toLowerCase()&&currentAdmin.isFounder;
+    let actions="";
+    if(!isSelf&&!isFounderAccount&&u.role==="admin") actions+='<button data-user-active="'+u.id+'" data-active="'+(!u.is_active)+'">'+(u.is_active?"Disable":"Enable")+'</button>';
+    if(currentAdmin.isFounder&&!isSelf&&!isFounderAccount&&u.role==="admin") actions+='<button data-authorize="'+u.id+'">Authorize Super Admin</button>';
+    if(currentAdmin.isFounder&&!isSelf&&!isFounderAccount&&u.role==="super_admin") actions+='<button data-revoke="'+u.id+'">Revoke Super Admin</button>';
+    return '<article class="content-row"><div><h3>'+safe(u.display_name)+'</h3><p>'+safe(u.email)+' · Last sign-in: '+(u.last_login_at?new Date(u.last_login_at).toLocaleString():"Never")+'</p></div><div class="row-actions"><span class="tag">'+safe(u.role.replace("_"," "))+(u.is_active?"":" · disabled")+'</span>'+actions+'</div></article>';
+   }).join("")||"<p>No administrators yet.</p>";
   }catch(e){notice(e.message);}
  }
  async function loadAudit(){
@@ -83,9 +91,18 @@
  ["filterType","filterStatus"].forEach(id=>$("#"+id).addEventListener("change",()=>loadContent().catch(e=>notice(e.message))));
  $("#searchContent").addEventListener("input",renderContent);
  $("#userList").addEventListener("click",async e=>{
-  const roleId=e.target.dataset.userRole,activeId=e.target.dataset.userActive;if(!roleId&&!activeId)return;
-  const payload=roleId?{role:e.target.dataset.role}:{is_active:e.target.dataset.active==="true"};
-  try{await request("/api/admin/users/"+(roleId||activeId),{method:"PATCH",body:JSON.stringify(payload)});notice("Administrator access updated.");await loadUsers();}
+  const activeId=e.target.dataset.userActive,authorizeId=e.target.dataset.authorize,revokeId=e.target.dataset.revoke;
+  if(!activeId&&!authorizeId&&!revokeId)return;
+  let payload={};
+  if(activeId) payload={is_active:e.target.dataset.active==="true"};
+  if(authorizeId||revokeId){
+   const granting=Boolean(authorizeId),phrase=granting?"AUTHORIZE SUPER ADMIN":"REVOKE SUPER ADMIN";
+   if(window.prompt('Founder confirmation required. Type exactly: '+phrase)!==phrase)return;
+   const reason=window.prompt("Record the reason for this authorization change:");
+   if(!reason||reason.trim().length<8){notice("Please provide a reason of at least 8 characters.");return;}
+   payload={role:granting?"super_admin":"admin",founder_confirmation:phrase,authorization_reason:reason.trim()};
+  }
+  try{await request("/api/admin/users/"+(activeId||authorizeId||revokeId),{method:"PATCH",body:JSON.stringify(payload)});notice(authorizeId?"Super Admin access authorized.":revokeId?"Super Admin access revoked.":"Administrator access updated.");await loadUsers();}
   catch(err){notice(err.message);}
  });
  $("#userForm").addEventListener("submit",async e=>{
