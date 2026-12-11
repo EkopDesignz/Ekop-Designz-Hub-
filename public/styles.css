@@ -327,3 +327,60 @@ button:active,.button:active,.navbutton:active{transform:translateY(1px) scale(.
 .hero h1 em,.intro h2 em,.heading h2 em,.community h2 em,.contact h2 em{color:#6e8b54}
 .hero h1>span,.contact-foot b{color:#6e8b54}
 @media(prefers-reduced-motion:reduce){.work-art .work-photo{transition:none}.work-card:hover .work-photo{transform:none}}
+
+
+/* EKOP DESIGNZ HUB — restrained editorial, photography-led design system */
+:root{
+ --ink:#20231e;--muted:#70746c;--paper:#f0efe9;--white:#faf9f5;
+ --lime:#a5b98d;--line:rgba(32,35,30,.14);
+ --surface:#f8f7f2;--surface-soft:#e9e8e0;
+ --motion-ease:cubic-bezier(.2,.72,.22,1);
+}
+body{background:var(--paper);color:var(--ink)}
+.header{background:rgba(242,241,235,.94);border-bottom:1px solid rgba(32,35,30,.12);box-shadow:0 5px 22px rgba(24,28,20,.035)}
+.navbutton,.button.lime{background:#667b55;color:#fff}
+.navlinks>a:not(.navbutton):hover,.underlink:hover{color:#667b55}
+.hero{background:linear-gradient(180deg,#f4f3ed 0%,#eeede6 100%)}
+.hero-art-3d{border-radius:3px;background:#d6d5cc;box-shadow:0 28px 65px rgba(27,31,24,.18),0 5px 14px rgba(27,31,24,.08)}
+.hero-art-3d img{filter:saturate(.78) contrast(1.04)}
+.image-banner{position:relative;isolation:isolate;background:#222820;color:#fff;overflow:hidden}
+.image-banner>img{filter:saturate(.72) contrast(1.08) brightness(.78);transform:scale(1.001)}
+.visual-card,.work-card,.service,.feature-card,.story-card,.gallery-card{
+ background:var(--surface);border:1px solid rgba(32,35,30,.12);border-radius:4px;
+ box-shadow:0 8px 24px rgba(24,28,20,.055);
+ transition:transform .45s var(--motion-ease),box-shadow .45s var(--motion-ease),border-color .3s ease;
+}
+.visual-card:hover,.work-card:hover,.service:hover,.feature-card:hover,.story-card:hover,.gallery-card:hover{
+ transform:translateY(-5px);box-shadow:0 22px 48px rgba(24,28,20,.13);border-color:rgba(75,94,60,.28)
+}
+.visual-card img,.feature-card img,.story-card img,.gallery-card img,.work-photo{
+ filter:saturate(.78) contrast(1.04);transition:transform .8s var(--motion-ease),filter .6s ease
+}
+.visual-card:hover img,.feature-card:hover img,.story-card:hover img,.gallery-card:hover img,.work-card:hover .work-photo{
+ transform:scale(1.035);filter:saturate(.92) contrast(1.06)
+}
+.service-icon,.mega-icon{display:grid;place-items:center;background:#e6e8df;border:1px solid rgba(32,35,30,.1);box-shadow:0 3px 8px rgba(24,28,20,.07)}
+.service-icon svg,.mega-icon svg,.menu svg,.theme-toggle svg,.edh-icon svg{
+ display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round
+}
+.service-icon{color:#526b43}.mega-icon{color:#526b43}
+.menu,.theme-toggle{display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--ink);box-shadow:0 2px 8px rgba(20,25,18,.06)}
+.menu{width:44px;height:44px;border-radius:4px}
+.theme-toggle{width:42px;height:42px;border-radius:50%}
+.nav-dropdown{position:relative}
+.mega-menu{border:1px solid rgba(32,35,30,.14);border-radius:5px;background:rgba(248,247,242,.985);box-shadow:0 24px 64px rgba(20,25,18,.18),0 4px 12px rgba(20,25,18,.07);backdrop-filter:blur(18px)}
+.mega-menu:before{height:18px;top:-18px}
+.mega-intro{background:linear-gradient(145deg,#354331,#202a20);border-radius:3px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.mega-links>a{border-radius:3px;transition:background .2s ease,transform .2s ease}
+.mega-links>a:hover{background:#e8ebe2;transform:translateX(3px)}
+:root[data-theme="dark"]{--paper:#171a16;--surface:#20251f;--surface-soft:#292f27;--ink:#eceee7;--muted:#aeb4a8;--line:rgba(235,238,228,.14)}
+:root[data-theme="dark"] body{background:var(--paper);color:var(--ink)}
+:root[data-theme="dark"] .header{background:rgba(23,26,22,.94);border-color:var(--line)}
+:root[data-theme="dark"] .hero{background:linear-gradient(180deg,#1b201a,#171a16)}
+:root[data-theme="dark"] .visual-card,:root[data-theme="dark"] .work-card,:root[data-theme="dark"] .service{background:var(--surface);border-color:var(--line)}
+:root[data-theme="dark"] .mega-menu{background:rgba(31,37,30,.985);border-color:var(--line)}
+:root[data-theme="dark"] .mega-links>a:hover{background:#ffffff12}
+:root[data-theme="dark"] .mega-icon,:root[data-theme="dark"] .service-icon{background:#2d362a;color:#c7d8b7;border-color:var(--line)}
+.reveal{transform:translate3d(0,22px,0);transition:opacity .72s ease,transform .78s var(--motion-ease)}
+.reveal.visible{transform:translate3d(0,0,0)}
+@media(prefers-reduced-motion:reduce){.reveal,.visual-card,.work-card,.service,.feature-card,.story-card,.gallery-card,.visual-card img{transition:none!important;transform:none!important}}
