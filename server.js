@@ -235,6 +235,22 @@ app.post("/api/admin/uploads", dbRequired, sessionRequired, adminRequired, csrfR
   res.status(201).json({ key });
 }));
 
+app.get("/api/admin/cms/summary", dbRequired, sessionRequired, adminRequired, asyncRoute(async (_req, res) => {
+  const result = await pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status='published')::int AS published, COUNT(*) FILTER (WHERE status='draft')::int AS drafts, COUNT(*) FILTER (WHERE status='review')::int AS review, COUNT(*) FILTER (WHERE status='scheduled')::int AS scheduled, COUNT(*) FILTER (WHERE status='archived')::int AS archived FROM content_items");
+  const byType = await pool.query("SELECT type,COUNT(*)::int AS count FROM content_items GROUP BY type ORDER BY type");
+  res.json({ summary: result.rows[0], byType: byType.rows });
+}));
+app.get("/api/admin/content/:id/preview", dbRequired, sessionRequired, adminRequired, asyncRoute(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "Invalid content id." });
+  const found = await pool.query("SELECT id,type,title,slug,excerpt,body,cover_image_url,cover_image_key,video_url,status,published_at,metadata,updated_at FROM content_items WHERE id=$1", [id]);
+  if (!found.rowCount) return res.status(404).json({ error: "Content not found." });
+  const item = found.rows[0];
+  if (item.cover_image_key && storage) item.cover_image_url = await getSignedUrl(storage, new GetObjectCommand({ Bucket: process.env.AWS_S3_BUCKET, Key: item.cover_image_key }), { expiresIn: 900 });
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ item });
+}));
+
 app.get("/api/admin/content", dbRequired, sessionRequired, adminRequired, asyncRoute(async (req, res) => {
   const values = [];
   let where = "TRUE";
