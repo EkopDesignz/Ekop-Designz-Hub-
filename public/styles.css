@@ -384,3 +384,33 @@ body{background:var(--paper);color:var(--ink)}
 .reveal{transform:translate3d(0,22px,0);transition:opacity .72s ease,transform .78s var(--motion-ease)}
 .reveal.visible{transform:translate3d(0,0,0)}
 @media(prefers-reduced-motion:reduce){.reveal,.visual-card,.work-card,.service,.feature-card,.story-card,.gallery-card,.visual-card img{transition:none!important;transform:none!important}}
+
+/* Mega-menu state fix: visibility is controlled only by .expanded.
+   Hover/focus CSS must never reopen a panel after JS has closed it. */
+.nav-dropdown:not(.expanded) .mega-menu,
+.nav-dropdown:not(.expanded):hover .mega-menu,
+.nav-dropdown:not(.expanded):focus-within .mega-menu{
+  opacity:0!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+.nav-dropdown.expanded .mega-menu{
+  opacity:1!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+}
+.nav-drop-trigger[aria-expanded="false"] svg{transform:rotate(0deg)}
+.nav-drop-trigger[aria-expanded="true"] svg{transform:rotate(180deg)}
+@media(max-width:900px){
+  .nav-dropdown:not(.expanded) .mega-menu,
+  .nav-dropdown:not(.expanded):hover .mega-menu,
+  .nav-dropdown:not(.expanded):focus-within .mega-menu{
+    display:none!important;
+  }
+  .nav-dropdown.expanded .mega-menu{
+    display:grid!important;
+    opacity:1!important;
+    visibility:visible!important;
+    pointer-events:auto!important;
+  }
+}
