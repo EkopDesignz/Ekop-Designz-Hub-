@@ -91,17 +91,46 @@
     dropdown.className = "nav-dropdown";
     dropdown.innerHTML = '<button class="nav-drop-trigger" type="button" aria-expanded="false">Explore <span aria-hidden="true">⌄</span></button><div class="mega-menu"><div class="mega-intro"><span>THE HUB</span><strong>Ideas move<br>when people<br>make things.</strong><a href="/explore.html">Explore the hub ↗</a></div><div class="mega-links"><span>DISCOVER</span><a href="/products.html">Products <small>Digital tools & initiatives</small></a><a href="/events.html">Events <small>Meet, learn & connect</small></a><a href="/academy.html">Academy <small>Skills & learning paths</small></a></div><div class="mega-links"><span>GET INSPIRED</span><a href="/portfolio.html">Our work <small>Projects & experiments</small></a><a href="/insights.html">Insights <small>Ideas, notes & stories</small></a><a href="/community.html">Community <small>People building together</small></a></div></div>';
     const trigger = dropdown.querySelector(".nav-drop-trigger");
+    let closeTimer;
+    const closeMega = () => {
+      window.clearTimeout(closeTimer);
+      trigger.setAttribute("aria-expanded", "false");
+      dropdown.classList.remove("expanded");
+    };
+    const openMega = () => {
+      window.clearTimeout(closeTimer);
+      trigger.setAttribute("aria-expanded", "true");
+      dropdown.classList.add("expanded");
+    };
+    const scheduleClose = () => {
+      window.clearTimeout(closeTimer);
+      closeTimer = window.setTimeout(closeMega, 220);
+    };
     trigger.addEventListener("click", () => {
       const open = trigger.getAttribute("aria-expanded") !== "true";
-      trigger.setAttribute("aria-expanded", String(open));
-      dropdown.classList.toggle("expanded", open);
+      if (open) openMega(); else closeMega();
     });
-    document.addEventListener("click", event => {
-      if (!dropdown.contains(event.target)) {
-        trigger.setAttribute("aria-expanded", "false");
-        dropdown.classList.remove("expanded");
+    dropdown.addEventListener("pointerenter", () => {
+      if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) openMega();
+    });
+    dropdown.addEventListener("pointerleave", () => {
+      if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) scheduleClose();
+    });
+    dropdown.addEventListener("focusin", openMega);
+    dropdown.addEventListener("focusout", event => {
+      if (!dropdown.contains(event.relatedTarget)) scheduleClose();
+    });
+    document.addEventListener("pointerdown", event => {
+      if (!dropdown.contains(event.target)) closeMega();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        closeMega();
+        trigger.focus();
       }
     });
+    dropdown.querySelectorAll(".mega-menu a").forEach(link => link.addEventListener("click", closeMega));
+    if (menu) menu.addEventListener("click", closeMega);
     nav.insertBefore(dropdown, nav.querySelector(".navbutton") || null);
   }
 })();
