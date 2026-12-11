@@ -17,6 +17,7 @@
   const menu = document.querySelector(".menu");
   const nav = document.querySelector("#navlinks");
   const navBar = document.querySelector(".nav");
+  if (menu) menu.innerHTML = iconSvg("menu");
   if (navBar && !document.querySelector(".theme-toggle")) {
     const toggle = document.createElement("button");
     toggle.className = "theme-toggle";
