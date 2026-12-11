@@ -16,8 +16,11 @@
   }catch(_){}
   return "";
  }
- fetch("/api/content?slug="+encodeURIComponent(slug)).then(r=>{if(!r.ok)throw new Error("Content not available");return r.json();}).then(data=>{
-  const item=(data.items||[])[0];if(!item)throw new Error("This content is not published or may have moved.");
+ const previewId=new URLSearchParams(location.search).get("preview");
+ const endpoint=previewId?"/api/admin/content/"+encodeURIComponent(previewId)+"/preview":"/api/content?slug="+encodeURIComponent(slug);
+ fetch(endpoint,{credentials:"same-origin"}).then(r=>{if(!r.ok)throw new Error(previewId?"Sign in to the Control Centre to preview drafts.":"Content not available");return r.json();}).then(data=>{
+  const item=previewId?data.item:(data.items||[])[0];if(!item)throw new Error("This content is not published or may have moved.");
+  if(previewId){const banner=document.createElement("p");banner.className="preview-notice";banner.textContent="PRIVATE PREVIEW · "+String(item.status||"draft").toUpperCase();root.prepend(banner);}
   document.title=item.title+" | Ekop Designz Hub";
   root.innerHTML='<article class="detail-article"><p class="eyebrow">'+esc(item.type)+' / EKOP DESIGNZ HUB</p><h1>'+esc(item.title)+'</h1><p class="detail-excerpt">'+esc(item.excerpt)+'</p>'+(item.cover_image_url?'<img class="detail-cover" src="'+esc(item.cover_image_url)+'" alt="'+esc(item.title)+'">':'')+video(item.video_url)+'<div class="detail-body">'+esc(item.body)+'</div><p class="detail-meta">Published '+(item.published_at?new Date(item.published_at).toLocaleDateString():"by Ekop Designz Hub")+'</p></article>';
  }).catch(error=>{root.innerHTML='<div class="hub-empty"><h3>We can’t find that page.</h3><p>'+esc(error.message)+'</p><a href="/explore.html">Return to the hub ↗</a></div>';});
