@@ -208,3 +208,94 @@ button:active,.button:active,.navbutton:active{transform:translateY(1px) scale(.
 @media(prefers-reduced-motion:reduce){
  .service,.work-card,.visual-card,.feature-card,.story-card,.gallery-card,.hero-art-3d .hero-3d-image{transition:none!important;transform:none!important}
 }
+
+
+/* --------------------------------------------------------------------------
+   Premium site-wide refinement — consolidated overrides
+   -------------------------------------------------------------------------- */
+:root{
+  --surface-shadow:0 14px 36px rgba(20,30,16,.07);
+  --surface-shadow-hover:0 20px 48px rgba(20,30,16,.12);
+  --motion-ease:cubic-bezier(.22,.68,0,1);
+}
+.header{background:var(--header-bg);border-bottom-color:var(--line)}
+.navlinks{gap:clamp(14px,1.8vw,26px)}
+.navlinks>a:not(.navbutton),.nav-drop-trigger{transition:color .2s ease}
+.nav-dropdown{position:relative;z-index:40;isolation:isolate}
+.nav-drop-trigger{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:10px 0;color:inherit;font:600 13px var(--body)}
+.nav-drop-trigger svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .22s ease}
+.nav-dropdown.expanded .nav-drop-trigger svg{transform:rotate(180deg)}
+.mega-menu{
+  top:calc(100% + 4px);width:min(760px,calc(100vw - 48px));padding:18px;
+  border:1px solid rgba(120,135,105,.22);border-radius:14px;
+  background:rgba(250,252,247,.98);color:#182015;
+  box-shadow:0 24px 64px rgba(15,25,10,.16),0 2px 8px rgba(15,25,10,.05);
+  backdrop-filter:blur(18px);transform:translate(-50%,8px);
+  transition:opacity .2s ease,transform .2s ease,visibility .2s ease;
+}
+.mega-menu:before{content:"";position:absolute;left:0;right:0;top:-12px;height:12px}
+.mega-intro{border-radius:10px;box-shadow:none}
+.mega-icon{width:36px;height:36px;flex-basis:36px;border-radius:9px;background:#edf2e7;box-shadow:none}
+.mega-icon svg{width:18px;height:18px;stroke:#41652e;stroke-width:1.8}
+.mega-links>a{border-radius:8px}
+.mega-links>a:hover{background:#edf3e7;box-shadow:none;transform:translateX(2px)}
+:root[data-theme="dark"] .mega-menu{background:rgba(24,31,21,.98);color:var(--ink);border-color:var(--line);box-shadow:0 24px 64px rgba(0,0,0,.4)}
+:root[data-theme="dark"] .mega-icon{background:#293624;box-shadow:none}
+:root[data-theme="dark"] .mega-icon svg{stroke:#c4e9a1}
+:root[data-theme="dark"] .mega-links>a:hover{background:#b9ef7017;box-shadow:none}
+:root[data-theme="dark"] .mega-intro{background:linear-gradient(145deg,#263622,#151b13)}
+.button,.navbutton,.theme-toggle,.menu{box-shadow:none}
+.button:hover,.navbutton:hover{box-shadow:0 8px 22px rgba(16,25,12,.13);filter:none}
+.service,.work-card,.visual-card,.feature-card,.story-card,.gallery-card{
+  transform:none;backface-visibility:visible;box-shadow:none;
+  transition:transform .32s var(--motion-ease),box-shadow .32s var(--motion-ease),border-color .25s ease,background-color .25s ease;
+}
+.service:hover,.work-card:hover,.visual-card:hover,.feature-card:hover,.story-card:hover,.gallery-card:hover{
+  transform:translateY(-4px);box-shadow:var(--surface-shadow-hover)
+}
+.visual-card,.feature-card,.story-card,.gallery-card{border-radius:10px}
+.visual-card img,.feature-card img,.story-card img,.gallery-card img{transition:transform .55s var(--motion-ease)}
+.hero-art-3d{perspective:none;transform:none;border-radius:12px;box-shadow:0 20px 54px rgba(20,28,17,.13)}
+.hero-art-3d .hero-3d-image{border-radius:0;box-shadow:none;transform:none;animation:none;transition:transform .7s var(--motion-ease),filter .7s ease}
+.hero-art-3d:hover .hero-3d-image{transform:scale(1.018);filter:saturate(1.035) contrast(1.015)}
+.service-icon{display:inline-grid;place-items:center;width:42px;height:42px;border:1px solid var(--line);border-radius:10px;color:#6c9d3c}
+.service-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.reveal{opacity:0;transform:translateY(16px);transition:opacity .65s ease,transform .65s var(--motion-ease)}
+.reveal.visible{opacity:1;transform:translateY(0)}
+.hero-copy.reveal{transition-delay:.04s}
+.hero-art.reveal{transition-delay:.12s}
+.heading.reveal{transition-delay:.04s}
+.scroll-progress{height:2px}
+:root[data-theme="dark"] .header{background:var(--header-bg)}
+:root[data-theme="dark"] .service-icon{color:var(--lime)}
+:root[data-theme="dark"] .button.dark{background:#e8eee1;color:#12170f}
+@media(max-width:900px){
+  .navlinks{gap:0}
+  .nav-dropdown{width:100%}
+  .nav-drop-trigger{width:100%;justify-content:space-between;padding:13px 0;font-size:14px}
+  .mega-menu{position:static;display:none;transform:none!important;width:100%;padding:12px 0 8px;border:0;border-radius:0;box-shadow:none;background:transparent;backdrop-filter:none;grid-template-columns:1fr 1fr;gap:12px}
+  .mega-menu:before{display:none}
+  .nav-dropdown.expanded .mega-menu{display:grid;opacity:1;visibility:visible;animation:megaReveal .22s ease both}
+  .nav-dropdown:hover .mega-menu,.nav-dropdown:focus-within .mega-menu{display:none}
+  .nav-dropdown.expanded:hover .mega-menu,.nav-dropdown.expanded:focus-within .mega-menu{display:grid}
+  .mega-intro{grid-column:1/-1;min-height:128px}
+  .mega-links{padding:4px 0;gap:8px}
+  .mega-links>a{padding:7px 2px}
+  :root[data-theme="dark"] .mega-menu{background:transparent;box-shadow:none}
+}
+@keyframes megaReveal{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){
+  .mega-menu{grid-template-columns:1fr}
+  .mega-intro{min-height:132px}
+  .mega-links{padding:6px 0}
+  .service-icon{width:38px;height:38px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  body{animation:none}
+  .reveal{opacity:1;transform:none;transition:none}
+  .hero-art-3d .hero-3d-image,.visual-card img,.feature-card img,.story-card img,.gallery-card img{transition:none;transform:none}
+  .service,.work-card,.visual-card,.feature-card,.story-card,.gallery-card{transition:none;transform:none}
+  .nav-drop-trigger svg{transition:none}
+  @keyframes megaReveal{from{opacity:1}to{opacity:1}}
+}
