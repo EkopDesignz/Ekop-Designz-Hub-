@@ -16,7 +16,7 @@
 /* About page — founder and company story */
 .founder-grid{display:grid;grid-template-columns:minmax(260px,.8fr) 1.2fr;gap:clamp(36px,7vw,100px);align-items:start}
 .founder-identity{position:sticky;top:120px;padding:30px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
-.founder-monogram{display:grid;place-items:center;width:116px;height:116px;margin:28px 0 22px;border-radius:50%;background:linear-gradient(145deg,#e7efdc,#cbd9ba);color:#263a1c;font:800 42px var(--display);letter-spacing:-.08em}
+.founder-photo{display:block;width:min(100%,280px);height:auto;max-height:430px;object-fit:cover;object-position:center 24%;margin:28px 0 22px;border-radius:10px;box-shadow:0 16px 42px rgba(20,30,16,.14)}
 .founder-kicker,.founder-note span{font-size:9px;font-weight:800;letter-spacing:1.8px;color:#7ba94a}
 .founder-identity h2,.founder-story h2{font:800 clamp(38px,5vw,62px)/.98 var(--display);letter-spacing:-.065em;margin:16px 0}
 .founder-identity h2 em,.founder-story h2 em{font-style:normal;color:#83bd3b}
@@ -28,9 +28,9 @@
 .founder-story .copy{max-width:700px;margin:0 0 18px}
 .founder-note{display:flex;flex-direction:column;gap:10px;margin-top:30px;padding:22px 24px;border-left:3px solid #83bd3b;background:var(--surface-soft)}
 .founder-note strong{font:700 18px/1.45 var(--display);letter-spacing:-.02em}
-:root[data-theme="dark"] .founder-monogram{background:linear-gradient(145deg,#34452c,#222d1d);color:#d9edc8}
+:root[data-theme="dark"] .founder-photo{box-shadow:0 18px 48px rgba(0,0,0,.35)}
 :root[data-theme="dark"] .founder-note{background:#171e14}
-@media(max-width:760px){.founder-grid{grid-template-columns:1fr}.founder-identity{position:static}.founder-monogram{width:92px;height:92px;font-size:34px}}
+@media(max-width:760px){.founder-grid{grid-template-columns:1fr}.founder-identity{position:static}.founder-photo{width:min(100%,240px);max-height:390px}}
 </style></head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -52,7 +52,7 @@
 <div class="pill-row"><span>Technology</span><span>Creative practice</span><span>Learning</span><span>Community</span></div>
 </div></section>
 <section class="section founder-profile"><div class="container founder-grid">
-<div class="founder-identity"><p class="eyebrow">LEADERSHIP / 01</p><div class="founder-monogram" aria-hidden="true">FE</div><p class="founder-kicker">FOUNDER &amp; CHIEF EXECUTIVE OFFICER</p><h2>Favour<br><em>Ekop.</em></h2><p class="founder-role">Full-stack web developer · Motion designer · Creative technologist</p>
+<div class="founder-identity"><p class="eyebrow">LEADERSHIP / 01</p><img class="founder-photo" src="/images/favour-ekop-founder.jpg" alt="Favour Ekop, Founder and CEO of Ekop Designz Hub" width="120" height="274" loading="eager" decoding="async"><p class="founder-kicker">FOUNDER &amp; CHIEF EXECUTIVE OFFICER</p><h2>Favour<br><em>Ekop.</em></h2><p class="founder-role">Full-stack web developer · Motion designer · Creative technologist</p>
 <div class="founder-links"><a href="https://www.linkedin.com/in/favour-ekop" target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span></a><a href="https://github.com/FavourEkop" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a><a href="https://favour-ekop-portfolio.vercel.app" target="_blank" rel="noopener noreferrer">Portfolio <span aria-hidden="true">↗</span></a></div>
 </div>
 <div class="founder-story"><p class="eyebrow">THE PERSON BEHIND THE VISION</p><h2>Building at the intersection of <em>code, creativity and people.</em></h2>
