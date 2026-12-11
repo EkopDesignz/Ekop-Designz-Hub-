@@ -152,9 +152,23 @@
     }
     window.addEventListener("scroll", closeMega, { passive: true });
     window.addEventListener("resize", closeMega);
-    dropdown.addEventListener("focusin", openMega);
+    // Keyboard focus must not force the panel open after an explicit close.
+    dropdown.addEventListener("focusin", () => window.clearTimeout(closeTimer));
     dropdown.addEventListener("focusout", event => {
       if (!dropdown.contains(event.relatedTarget)) scheduleClose();
+    });
+    trigger.setAttribute("aria-controls", "edh-explore-panel");
+    if (megaPanel) {
+      megaPanel.id = "edh-explore-panel";
+      megaPanel.setAttribute("aria-label", "Explore sections");
+    }
+    trigger.addEventListener("keydown", event => {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        openMega();
+        const firstLink = megaPanel && megaPanel.querySelector("a");
+        if (firstLink) firstLink.focus();
+      }
     });
     document.addEventListener("pointerdown", event => {
       if (!dropdown.contains(event.target)) closeMega();
