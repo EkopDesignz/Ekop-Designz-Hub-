@@ -135,3 +135,33 @@
 @media(max-width:900px){.hero-art-3d{height:420px}.work-main .work-art{height:440px}}
 @media(max-width:640px){.hero-art-3d{height:320px}.work-art,.work-main .work-art{height:260px}.visual-card img,.feature-card img,.story-card img{height:220px}}
 @media(prefers-reduced-motion:reduce){.work-art .work-photo{transition:none}}
+
+
+/* Motion system: restrained, realistic transitions shared across public pages */
+html{scroll-behavior:smooth}
+body{animation:siteEnter .55s cubic-bezier(.2,.7,.2,1) both}
+@keyframes siteEnter{from{opacity:.72}to{opacity:1}}
+a,button,.button,.navbutton,.service,.visual-card,.feature-card,.story-card,.gallery-card,.work-card,.nav-drop-trigger,.mega-menu{
+  transition-property:color,background-color,border-color,box-shadow,transform,opacity;
+  transition-duration:.24s;
+  transition-timing-function:cubic-bezier(.2,.7,.2,1)
+}
+button:active,.button:active,.navbutton:active{transform:translateY(1px) scale(.985)}
+.nav-dropdown{z-index:25}
+.nav-drop-trigger{display:inline-flex;align-items:center;gap:6px}
+.nav-drop-trigger span{display:inline-block;transition:transform .22s ease}
+.nav-dropdown.expanded .nav-drop-trigger span{transform:rotate(180deg)}
+.mega-menu{z-index:30;will-change:opacity,transform}
+.mega-menu a{transition:color .18s ease,transform .18s ease}
+.mega-menu a:hover{transform:translateX(3px)}
+.reveal{will-change:opacity,transform}
+.reveal.visible{will-change:auto}
+@media(max-width:900px){
+ .nav-dropdown{order:0}
+ .nav-dropdown.expanded .mega-menu{animation:megaReveal .24s ease both}
+ @keyframes megaReveal{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+}
+@media(prefers-reduced-motion:reduce){
+ body{animation:none}
+ a,button,.button,.navbutton,.service,.visual-card,.feature-card,.story-card,.gallery-card,.work-card,.nav-drop-trigger,.mega-menu{transition:none!important}
+}
