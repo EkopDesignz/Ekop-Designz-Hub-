@@ -20,17 +20,24 @@
   currentAdmin=admin;$("#loginPanel").hidden=true;$("#workspace").hidden=false;
   $("#adminIdentity").textContent=admin.displayName+" · "+admin.role.replace("_"," ")+(admin.isFounder?" · Founder":"");$("#logoutBtn").hidden=false;
   if(admin.role==="super_admin"){document.querySelectorAll(".super-only").forEach(el=>el.hidden=false);await loadUsers();}
+  await loadSummary();
   $("#userForm").querySelector('[name="role"]').value="admin";
   await loadContent();showView("content");
  }
  async function check(){try{const d=await request("/api/admin/me");csrfToken=d.csrfToken;await enter(d.admin);}catch(_){try{await getCsrf();}catch(e){$("#loginMessage").textContent=e.message;}}}
+ async function loadSummary(){
+  try{
+   const d=await request("/api/admin/cms/summary"),s=d.summary||{};
+   $("#cmsSummary").innerHTML=[["All content",s.total||0],["Published",s.published||0],["Drafts",s.drafts||0],["In review",s.review||0],["Scheduled",s.scheduled||0]].map(([label,value])=>'<article class="cms-stat"><span>'+label+'</span><strong>'+value+'</strong></article>').join("");
+  }catch(e){notice(e.message);}
+ }
  async function loadContent(){
   const p=new URLSearchParams();if($("#filterType").value)p.set("type",$("#filterType").value);if($("#filterStatus").value)p.set("status",$("#filterStatus").value);
   const d=await request("/api/admin/content?"+p.toString());items=d.items||[];renderContent();
  }
  function renderContent(){
   const term=($("#searchContent").value||"").toLowerCase(),list=items.filter(i=>(i.title+" "+i.excerpt+" "+i.slug).toLowerCase().includes(term));
-  $("#contentList").innerHTML=list.length?list.map(i=>'<article class="content-row"><div><h3>'+safe(i.title)+'</h3><p>'+safe(typeNames[i.type]||i.type)+' · /'+safe(i.slug)+' · Updated '+new Date(i.updated_at).toLocaleDateString()+'</p></div><div class="row-actions"><span class="tag">'+safe(i.status)+'</span><button data-edit="'+i.id+'">Edit</button><button data-archive="'+i.id+'">Archive</button></div></article>').join(""):'<p class="toolbar">No matching content yet. Create your first draft to get started.</p>';
+  $("#contentList").innerHTML=list.length?list.map(i=>'<article class="content-row"><div><h3>'+safe(i.title)+'</h3><p>'+safe(typeNames[i.type]||i.type)+' · /'+safe(i.slug)+' · Updated '+new Date(i.updated_at).toLocaleDateString()+'</p></div><div class="row-actions"><span class="tag">'+safe(i.status)+'</span><button data-edit="'+i.id+'">Edit</button><button data-preview="'+i.id+'">Preview</button><button data-archive="'+i.id+'">Archive</button></div></article>').join(""):'<p class="toolbar">No matching content yet. Create your first draft to get started.</p>';
  }
  function edit(item){
   const f=$("#contentForm");f.reset();f.elements.id.value=item?item.id:"";
@@ -66,7 +73,8 @@
  document.querySelectorAll("[data-open-create]").forEach(el=>el.addEventListener("click",()=>edit(null)));
  $("#cancelEdit").addEventListener("click",()=>showView("content"));
  $("#contentList").addEventListener("click",async e=>{
-  const id=e.target.dataset.edit,archive=e.target.dataset.archive;if(id)edit(items.find(i=>String(i.id)===id));
+  const id=e.target.dataset.edit,archive=e.target.dataset.archive,preview=e.target.dataset.preview;if(id)edit(items.find(i=>String(i.id)===id));
+  if(preview){const item=items.find(i=>String(i.id)===preview);if(item)window.open("/content/"+encodeURIComponent(item.slug)+"?preview="+encodeURIComponent(preview),"_blank","noopener");}
   if(archive&&confirm("Archive this content? It will no longer appear publicly.")){try{await request("/api/admin/content/"+archive,{method:"DELETE",body:"{}"});notice("Content archived.");await loadContent();}catch(err){notice(err.message);}}
  });
  $("#contentForm").addEventListener("submit",async e=>{
