@@ -414,3 +414,11 @@ body{background:var(--paper);color:var(--ink)}
     pointer-events:auto!important;
   }
 }
+
+/* Brand lockup and desktop-first presentation */
+:root[data-theme="dark"] .brand img{content:url('/logo-dark.svg')}
+.footer .footer-top>a:first-child img{content:url('/logo-dark.svg')}
+@media(min-width:901px){.admin-shell{grid-template-columns:260px minmax(0,1fr)}.admin-main{max-width:none}.navlinks{gap:clamp(16px,2vw,30px)}}
+.hero-art-3d .hero-3d-image,.image-banner>img,.visual-card img,.work-photo{will-change:transform;transform-origin:center}
+.hero-art-3d .hero-3d-image{transform:scale(var(--scroll-zoom,1))}
+@media(prefers-reduced-motion:reduce){.hero-art-3d .hero-3d-image{transform:none!important}}
