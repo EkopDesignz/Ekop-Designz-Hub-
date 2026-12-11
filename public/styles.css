@@ -422,3 +422,6 @@ body{background:var(--paper);color:var(--ink)}
 .hero-art-3d .hero-3d-image,.image-banner>img,.visual-card img,.work-photo{will-change:transform;transform-origin:center}
 .hero-art-3d .hero-3d-image{transform:scale(var(--scroll-zoom,1))}
 @media(prefers-reduced-motion:reduce){.hero-art-3d .hero-3d-image{transform:none!important}}
+
+:root[data-theme="dark"] .brand img{content:url('/logo-dark.svg')}
+:root[data-theme="dark"] .footer-top img{content:url('/logo-dark.svg');filter:none}
