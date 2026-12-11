@@ -137,19 +137,9 @@
       const open = trigger.getAttribute("aria-expanded") !== "true";
       if (open) openMega(); else closeMega();
     });
-    dropdown.addEventListener("pointerenter", () => {
-      if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) openMega();
-    });
-    dropdown.addEventListener("pointerleave", () => {
-      if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) scheduleClose();
-    });
+    // Use explicit click/tap toggling on every device; no hover-only state.
+    // This prevents pointerenter from reopening a panel immediately after a close.
     const megaPanel = dropdown.querySelector(".mega-menu");
-    if (megaPanel) {
-      megaPanel.addEventListener("pointerenter", () => window.clearTimeout(closeTimer));
-      megaPanel.addEventListener("pointerleave", () => {
-        if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) scheduleClose();
-      });
-    }
     window.addEventListener("scroll", closeMega, { passive: true });
     window.addEventListener("resize", closeMega);
     // Keyboard focus must not force the panel open after an explicit close.
