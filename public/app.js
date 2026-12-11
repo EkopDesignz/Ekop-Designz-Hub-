@@ -105,6 +105,12 @@
     const max = document.documentElement.scrollHeight - window.innerHeight;
     const amount = max > 0 ? (window.scrollY / max) * 100 : 0;
     progress.style.width = amount + "%";
+    const heroArt = document.querySelector(".hero-art-3d");
+    if (heroArt && !reduceMotion) {
+      const rect = heroArt.getBoundingClientRect();
+      const travel = Math.max(0, Math.min(1, (window.innerHeight - rect.top) / (window.innerHeight + rect.height)));
+      heroArt.style.setProperty("--scroll-zoom", (1 + travel * 0.075).toFixed(3));
+    }
   };
   window.addEventListener("scroll", updateProgress, { passive: true });
   window.addEventListener("resize", updateProgress);
