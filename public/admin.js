@@ -41,7 +41,9 @@
  }
  function edit(item){
   const f=$("#contentForm");f.reset();f.elements.id.value=item?item.id:"";
-  ["type","status","title","slug","excerpt","body","cover_image_url","cover_image_key","video_url"].forEach(k=>{f.elements[k].value=item?(item[k]||""):(k==="type"?"page":k==="status"?"draft":"");});\n  const meta=item&&item.metadata&&typeof item.metadata==="object"?item.metadata:{};\n  ["category","tags","seo_title","seo_description","canonical_url"].forEach(k=>{if(f.elements[k])f.elements[k].value=k==="tags"?Array.isArray(meta.tags)?meta.tags.join(", "):String(meta.tags||""):(meta[k]||"");});
+  ["type","status","title","slug","excerpt","body","cover_image_url","cover_image_key","video_url"].forEach(k=>{f.elements[k].value=item?(item[k]||""):(k==="type"?"page":k==="status"?"draft":"");});
+  const meta=item&&item.metadata&&typeof item.metadata==="object"?item.metadata:{};
+  ["category","tags","seo_title","seo_description","canonical_url"].forEach(k=>{if(f.elements[k])f.elements[k].value=k==="tags"?Array.isArray(meta.tags)?meta.tags.join(", "):String(meta.tags||""):(meta[k]||"");});
   f.elements.published_at.value=item&&item.published_at?new Date(item.published_at).toISOString().slice(0,16):"";
   $("#editorTitle").textContent=item?"Edit and refine content.":"Create something useful.";$("#editorMessage").textContent="";showView("create");
  }
@@ -79,7 +81,9 @@
  });
  $("#contentForm").addEventListener("submit",async e=>{
   e.preventDefault();const payload=Object.fromEntries(new FormData(e.currentTarget).entries()),id=payload.id;delete payload.id;
-  payload.published_at=payload.published_at?new Date(payload.published_at).toISOString():null;\n  payload.metadata={category:String(payload.category||"").trim(),tags:String(payload.tags||"").split(",").map(v=>v.trim()).filter(Boolean).slice(0,20),seo_title:String(payload.seo_title||"").trim(),seo_description:String(payload.seo_description||"").trim(),canonical_url:String(payload.canonical_url||"").trim()};\n  ["category","tags","seo_title","seo_description","canonical_url"].forEach(k=>delete payload[k]);
+  payload.published_at=payload.published_at?new Date(payload.published_at).toISOString():null;
+  payload.metadata={category:String(payload.category||"").trim(),tags:String(payload.tags||"").split(",").map(v=>v.trim()).filter(Boolean).slice(0,20),seo_title:String(payload.seo_title||"").trim(),seo_description:String(payload.seo_description||"").trim(),canonical_url:String(payload.canonical_url||"").trim()};
+  ["category","tags","seo_title","seo_description","canonical_url"].forEach(k=>delete payload[k]);
   try{await request(id?"/api/admin/content/"+id:"/api/admin/content",{method:id?"PATCH":"POST",body:JSON.stringify(payload)});$("#editorMessage").textContent="Saved successfully.";notice("Your content has been saved.");await loadContent();showView("content");}
   catch(err){$("#editorMessage").textContent=err.message;}
  });
