@@ -5,3 +5,11 @@
 :root[data-theme="dark"] .page-band .values p{color:var(--muted)}
 :root[data-theme="dark"] .contact-details a{color:var(--ink)}
 :root[data-theme="dark"] .service-values article{border-color:var(--line)}
+
+/* About page — editorial founder profile */
+.page-hero{background:linear-gradient(180deg,#f3f2ec,#ecebe4)}
+.founder-identity{background:var(--surface);border:1px solid var(--line);border-radius:4px;box-shadow:0 18px 48px rgba(24,28,20,.08)}
+.founder-monogram{border-radius:4px;background:linear-gradient(145deg,#d9dfd0,#aebba1);box-shadow:0 12px 28px rgba(30,42,25,.16);color:#263322}
+.founder-note{background:var(--surface-soft);border-radius:2px}
+:root[data-theme="dark"] .page-hero{background:#1b201a}
+:root[data-theme="dark"] .founder-identity{background:var(--surface);box-shadow:0 18px 48px rgba(0,0,0,.25)}
