@@ -131,7 +131,7 @@
     };
     const scheduleClose = () => {
       window.clearTimeout(closeTimer);
-      closeTimer = window.setTimeout(closeMega, 220);
+      closeTimer = window.setTimeout(closeMega, 300);
     };
     trigger.addEventListener("click", () => {
       const open = trigger.getAttribute("aria-expanded") !== "true";
@@ -143,6 +143,15 @@
     dropdown.addEventListener("pointerleave", () => {
       if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) scheduleClose();
     });
+    const megaPanel = dropdown.querySelector(".mega-menu");
+    if (megaPanel) {
+      megaPanel.addEventListener("pointerenter", () => window.clearTimeout(closeTimer));
+      megaPanel.addEventListener("pointerleave", () => {
+        if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) scheduleClose();
+      });
+    }
+    window.addEventListener("scroll", closeMega, { passive: true });
+    window.addEventListener("resize", closeMega);
     dropdown.addEventListener("focusin", openMega);
     dropdown.addEventListener("focusout", event => {
       if (!dropdown.contains(event.relatedTarget)) scheduleClose();
