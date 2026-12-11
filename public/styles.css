@@ -105,3 +105,7 @@
 @keyframes hero3dFloat{50%{transform:translateY(-12px) rotateY(2deg) rotateX(-1deg)}}
 @media(max-width:700px){.hero-art-3d .hero-3d-image{min-height:300px;transform:none}}
 @media(prefers-reduced-motion:reduce){.hero-art-3d .hero-3d-image{animation:none;transform:none}}
+
+/* Tablet navigation: keep every primary destination visible in the menu. */
+@media(max-width:900px){.menu{display:flex;width:42px;height:42px;border:1px solid var(--line);background:transparent;border-radius:3px;flex-direction:column;justify-content:center;align-items:center;gap:6px}.menu span{width:17px;height:1.5px;background:var(--ink)}.navlinks{display:none;position:absolute;top:85px;left:0;right:0;background:var(--paper);padding:18px 22px 25px;flex-direction:column;align-items:stretch;gap:0;border-bottom:1px solid var(--line);max-height:calc(100vh - 90px);overflow-y:auto}.navlinks.open{display:flex}.navlinks>a{padding:13px 0;border-bottom:1px solid var(--line)}.navlinks .navbutton{margin-top:12px;padding:14px 16px;border:0}.theme-toggle{margin-left:auto}}
+@media(max-width:640px){.navlinks{top:71px}}
