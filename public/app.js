@@ -5,12 +5,21 @@
   const initialTheme = storedTheme === "dark" || storedTheme === "light" ? storedTheme : (systemDark ? "dark" : "light");
   root.dataset.theme = initialTheme;
   const syncBrandLogo = (theme) => {
-    const logoPath = theme === "dark" ? "/logo-dark.svg" : "/logo.svg";
-    document.querySelectorAll(".brand img, .footer-top img").forEach((logo) => {
-      if (logo.getAttribute("src") !== logoPath) logo.setAttribute("src", logoPath);
+    const dark = theme === "dark";
+    const logoPath = dark ? "/logo-dark.svg?v=2" : "/logo.svg?v=2";
+    document.querySelectorAll(".header .brand img, .footer .footer-top img").forEach((logo) => {
+      logo.src = logoPath;
+      logo.dataset.themeLogo = theme;
+      logo.alt = "Ekop Designz Hub — Think Tech. Create Impact.";
     });
   };
   syncBrandLogo(initialTheme);
+  // Keep the header and footer lockups synchronized if another page script changes the theme.
+  if (!root.dataset.brandLogoObserver) {
+    const themeObserver = new MutationObserver(() => syncBrandLogo(root.dataset.theme || "light"));
+    themeObserver.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    root.dataset.brandLogoObserver = "active";
+  }
   const iconSvg = (name) => {
     const paths = {
       sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
