@@ -9,6 +9,28 @@
   const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Something went wrong.");return data;
  }
  function safe(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+ function renderMarkdown(source){
+  const escaped=safe(source||"");
+  return escaped.split(/\n{2,}/).map(block=>{
+   const lines=block.split("\n");
+   if(lines.every(line=>/^\s*[-*]\s+/.test(line)))return "<ul>"+lines.map(line=>"<li>"+inlineMarkdown(line.replace(/^\s*[-*]\s+/,""))+"</li>").join("")+"</ul>";
+   if(lines.every(line=>/^\s*\d+\.\s+/.test(line)))return "<ol>"+lines.map(line=>"<li>"+inlineMarkdown(line.replace(/^\s*\d+\.\s+/,""))+"</li>").join("")+"</ol>";
+   if(lines.every(line=>/^\s*>/.test(line)))return "<blockquote>"+lines.map(line=>inlineMarkdown(line.replace(/^\s*>\s?/,""))).join("<br>")+"</blockquote>";
+   return lines.map((line,index)=>{const heading=line.match(/^(#{1,3})\s+(.+)$/);return heading?"<h"+heading[1].length+">"+inlineMarkdown(heading[2])+"</h"+heading[1].length+">":inlineMarkdown(line)+(index<lines.length-1?"<br>":"");}).join("");
+  }).join("");
+ }
+ function inlineMarkdown(value){return value.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>");}
+ function updateEditorPreview(){
+  const body=$("#bodyEditor"),preview=$("#bodyPreview"),count=$("#bodyCount");if(!body||!preview)return;
+  const value=body.value;count.textContent=value.length.toLocaleString()+" characters";
+  preview.innerHTML=value.trim()?renderMarkdown(value):"<p>Your content preview will appear here as you write.</p>";
+ }
+ function insertFormatting(kind){
+  const field=$("#bodyEditor");if(!field)return;
+  const start=field.selectionStart,end=field.selectionEnd,selected=field.value.slice(start,end),wrappers={bold:["**","**"],italic:["*","*"],heading:["## ",""],link:["[","](https://example.com)"],list:["- ",""],quote:["> ",""]};
+  const pair=wrappers[kind];if(!pair)return;
+  field.setRangeText(pair[0]+(selected||"text")+pair[1],start,end,"select");field.focus();updateEditorPreview();
+ }
  function notice(message){const el=$("#notice");el.textContent=message;el.classList.add("show");window.setTimeout(()=>el.classList.remove("show"),4500);}
  function showView(name){
   document.querySelectorAll(".view").forEach(el=>el.hidden=true);const target=$("#"+name+"View");if(target)target.hidden=false;
@@ -45,7 +67,7 @@
   const meta=item&&item.metadata&&typeof item.metadata==="object"?item.metadata:{};
   ["category","tags","seo_title","seo_description","canonical_url"].forEach(k=>{if(f.elements[k])f.elements[k].value=k==="tags"?Array.isArray(meta.tags)?meta.tags.join(", "):String(meta.tags||""):(meta[k]||"");});
   f.elements.published_at.value=item&&item.published_at?new Date(item.published_at).toISOString().slice(0,16):"";
-  $("#editorTitle").textContent=item?"Edit and refine content.":"Create something useful.";$("#editorMessage").textContent="";showView("create");
+  $("#editorTitle").textContent=item?"Edit and refine content.":"Create something useful.";$("#editorMessage").textContent="";showView("create");updateEditorPreview();
  }
  async function loadUsers(){
   if(!currentAdmin||currentAdmin.role!=="super_admin")return;
@@ -78,6 +100,13 @@
   const id=e.target.dataset.edit,archive=e.target.dataset.archive,preview=e.target.dataset.preview;if(id)edit(items.find(i=>String(i.id)===id));
   if(preview){const item=items.find(i=>String(i.id)===preview);if(item)window.open("/content/"+encodeURIComponent(item.slug)+"?preview="+encodeURIComponent(preview),"_blank","noopener");}
   if(archive&&confirm("Archive this content? It will no longer appear publicly.")){try{await request("/api/admin/content/"+archive,{method:"DELETE",body:"{}"});notice("Content archived.");await loadContent();}catch(err){notice(err.message);}}
+ });
+ $("#bodyEditor").addEventListener("input",updateEditorPreview);
+ document.querySelectorAll("[data-format]").forEach(button=>button.addEventListener("click",()=>insertFormatting(button.dataset.format)));
+ ["title","excerpt"].forEach(name=>{
+  const field=$("#contentForm").elements[name],counter=document.createElement("span");counter.className="field-count";field.parentElement.appendChild(counter);
+  const update=()=>counter.textContent=field.value.length+" / "+field.maxLength+" characters";
+  field.addEventListener("input",update);update();
  });
  $("#contentForm").addEventListener("submit",async e=>{
   e.preventDefault();const payload=Object.fromEntries(new FormData(e.currentTarget).entries()),id=payload.id;delete payload.id;
