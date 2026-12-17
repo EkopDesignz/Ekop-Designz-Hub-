@@ -12,3 +12,22 @@
 @media(max-width:560px){.cms-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .editor-section-label{grid-column:1/-1;padding:18px 0 8px;margin-top:8px;border-top:1px solid var(--line);font-size:10px;font-weight:800;letter-spacing:1.8px;color:#71845f}.editor-grid label{min-width:0}.editor-grid input,.editor-grid textarea,.editor-grid select{min-width:0}@media(min-width:1200px){.editor{max-width:1180px}.editor-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}.admin-main{padding-left:clamp(40px,5vw,88px);padding-right:clamp(40px,5vw,88px)}}
+/* CMS editor: desktop writing workspace with safe live preview */
+.body-editor-field{grid-column:1/-1;min-width:0;margin:0 0 20px}
+.body-editor-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.body-editor-head>label{display:flex;flex-direction:row;align-items:center;gap:12px;margin:0!important}
+.field-count{font-size:10px;font-weight:500;color:var(--muted);letter-spacing:.02em}
+.format-toolbar{display:flex;gap:6px;flex-wrap:wrap}
+.format-toolbar button{min-width:36px;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:#fbfcf9;color:var(--ink);font:inherit;font-size:11px;cursor:pointer}
+.format-toolbar button:hover{border-color:#7ba940;background:#edf4e6}
+.body-editor-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(300px,.95fr);gap:16px;align-items:stretch}
+.body-editor-layout>textarea{min-height:520px;resize:vertical;font:13px/1.75 ui-monospace,SFMono-Regular,Consolas,monospace}
+.editor-preview{min-width:0;min-height:520px;max-height:720px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff;padding:22px}
+.preview-label{font-size:9px;font-weight:800;letter-spacing:1.7px;color:#71845f;padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.preview-content{font-size:13px;line-height:1.8;color:#343b30;overflow-wrap:anywhere}
+.preview-content h1,.preview-content h2,.preview-content h3{line-height:1.2;letter-spacing:-.5px;color:#171c14;margin:1.2em 0 .55em}
+.preview-content p{margin:0 0 1em}.preview-content ul,.preview-content ol{padding-left:22px}
+.preview-content blockquote{margin:1em 0;padding:10px 14px;border-left:3px solid #8db85a;background:#f4f7ef;color:#59634f}
+.editor-help{font-size:10px;color:var(--muted);margin:8px 0 0}
+@media(max-width:1050px){.body-editor-layout{grid-template-columns:1fr}.body-editor-layout>textarea{min-height:340px}.editor-preview{min-height:260px;max-height:480px}}
+@media(max-width:620px){.body-editor-head{align-items:flex-start;flex-direction:column}.body-editor-layout>textarea{min-height:280px}.editor-preview{padding:16px}}
