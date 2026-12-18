@@ -10,7 +10,7 @@
     document.querySelectorAll(".header .brand img, .footer .footer-top img").forEach((logo) => {
       logo.src = logoPath;
       logo.dataset.themeLogo = theme;
-      logo.alt = "Ekop Designz Hub — Think Tech. Create Impact.";
+      logo.alt = "Ekop Designz Hub — Think Tech | Think Ekop";
     });
   };
   syncBrandLogo(initialTheme);
