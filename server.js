@@ -207,7 +207,7 @@ app.post("/api/admin/setup", dbRequired, sessionRequired, csrfRequired, asyncRou
     const allowedExistingEmail = String(process.env.FOUNDER_SETUP_ALLOWED_EXISTING_ADMIN_EMAIL || "").trim().toLowerCase();
     const existingAdmins = existing.rows;
     const founderAlreadyExists = existingAdmins.some(row => String(row.email || "").trim().toLowerCase() === founderEmail);
-    const safeStagingHandoff = process.env.NODE_ENV !== "production"
+    const safeStagingHandoff = process.env.FOUNDER_SETUP_ALLOW_EXISTING_ADMIN_HANDOFF === "true"
       && allowedExistingEmail
       && existingAdmins.length === 1
       && String(existingAdmins[0].email || "").trim().toLowerCase() === allowedExistingEmail
