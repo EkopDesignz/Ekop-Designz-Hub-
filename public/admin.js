@@ -4,9 +4,10 @@
  const typeNames={page:"Page",product:"Product",event:"Event",course:"Course",project:"Project",insight:"Insight"};
  async function request(url,options,retried){
   options=options||{};
-  if(options.method&&options.method!=="GET"&&!csrfToken)await getCsrf();
+  const isLogin=url==="/api/admin/login";
+  if(options.method&&options.method!=="GET"&&!isLogin&&!csrfToken)await getCsrf();
   const headers=Object.assign({"Content-Type":"application/json"},options.headers||{});
-  if(options.method&&options.method!=="GET"&&csrfToken)headers["X-CSRF-Token"]=csrfToken;
+  if(options.method&&options.method!=="GET"&&!isLogin&&csrfToken)headers["X-CSRF-Token"]=csrfToken;
   const response=await fetch(url,Object.assign({credentials:"same-origin"},options,{headers}));
   const data=await response.json().catch(()=>({}));
   if(response.status===403&&!retried&&String(data.error||"").toLowerCase().includes("security token")){
