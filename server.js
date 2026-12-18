@@ -180,7 +180,9 @@ app.get("/api/admin/csrf", dbRequired, sessionRequired, asyncRoute(async (req, r
   res.json({ csrfToken: req.session.csrfToken });
 }));
 
-// One-time founder bootstrap. It is available only while the admin table is empty.
+// One-time founder bootstrap. Normally the admin table must be empty.
+ // A staging-only exception permits exactly one pre-existing designated site-admin record,
+ // so the founder can be provisioned before that account is demoted.
 app.post("/api/admin/setup", dbRequired, sessionRequired, csrfRequired, asyncRoute(async (req, res) => {
   const expectedToken = String(process.env.FOUNDER_SETUP_TOKEN || "");
   const suppliedToken = String((req.body || {}).setup_token || "");
@@ -201,10 +203,20 @@ app.post("/api/admin/setup", dbRequired, sessionRequired, csrfRequired, asyncRou
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(71930420261208)");
-    const count = await client.query("SELECT COUNT(*)::int AS count FROM admin_users");
-    if (count.rows[0].count !== 0) {
+    const existing = await client.query("SELECT email,role,is_active FROM admin_users ORDER BY id");
+    const allowedExistingEmail = String(process.env.FOUNDER_SETUP_ALLOWED_EXISTING_ADMIN_EMAIL || "").trim().toLowerCase();
+    const existingAdmins = existing.rows;
+    const founderAlreadyExists = existingAdmins.some(row => String(row.email || "").trim().toLowerCase() === founderEmail);
+    const safeStagingHandoff = process.env.NODE_ENV !== "production"
+      && allowedExistingEmail
+      && existingAdmins.length === 1
+      && String(existingAdmins[0].email || "").trim().toLowerCase() === allowedExistingEmail
+      && existingAdmins[0].role === "super_admin"
+      && existingAdmins[0].is_active === true
+      && !founderAlreadyExists;
+    if (founderAlreadyExists || (existingAdmins.length !== 0 && !safeStagingHandoff)) {
       await client.query("ROLLBACK");
-      return res.status(409).json({ error: "Founder setup has already been completed. Sign in at the control centre." });
+      return res.status(409).json({ error: "Founder setup is unavailable because administrator records already exist. Contact the system owner." });
     }
     const passwordHash = await bcrypt.hash(password, 12);
     const inserted = await client.query(
