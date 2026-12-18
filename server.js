@@ -17,12 +17,26 @@ const { registerAuthRoutes } = require("./auth");
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, "public");
+if (process.env.DATABASE_URL && process.env.PGSSL !== "true") {
+  throw new Error("PGSSL=true is required for Neon PostgreSQL connections.");
+}
+const rawOrigins = (process.env.CORS_ORIGIN || "").split(",").map(x => x.trim()).filter(Boolean);
+const allowedOrigins = rawOrigins.length ? rawOrigins : (process.env.NODE_ENV === "production" ? [] : ["http://localhost:3000"]);
+if (process.env.NODE_ENV === "production" && allowedOrigins.length === 0) {
+  throw new Error("CORS_ORIGIN must explicitly list the allowed production origin(s).");
+}
+for (const origin of allowedOrigins) {
+  let parsed;
+  try { parsed = new URL(origin); } catch (_) { throw new Error("CORS_ORIGIN must contain comma-separated origin URLs only."); }
+  if (!["http:", "https:"].includes(parsed.protocol) || parsed.origin !== origin || origin === "*") {
+    throw new Error("CORS_ORIGIN entries must be exact http(s) origins without paths or wildcards.");
+  }
+}
 const pool = process.env.DATABASE_URL ? new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.PGSSL === "true" ? { rejectUnauthorized: false } : undefined,
+  ssl: { rejectUnauthorized: false },
   max: 5, idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000
 }) : null;
-const allowedOrigins = (process.env.CORS_ORIGIN || "").split(",").map(x => x.trim()).filter(Boolean);
 const sessionSecret = process.env.SESSION_SECRET || "";
 const sessionReady = Boolean(pool && sessionSecret.length >= 32);
 const storageReady = Boolean(process.env.AWS_ENDPOINT_URL_S3 && process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY && process.env.AWS_S3_BUCKET);
@@ -36,7 +50,7 @@ app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) return callback(null, true);
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
     return callback(new Error("Origin is not allowed by CORS"));
   }
 }));
@@ -192,6 +206,8 @@ app.post("/api/admin/setup", dbRequired, sessionRequired, csrfRequired, asyncRou
       [user.id, user.email, JSON.stringify({ role: "super_admin", method: "one_time_setup" }), req.ip]
     );
     await client.query("COMMIT");
+    // The empty-admin-table guard makes setup one-time; clear the in-process token immediately after success.
+    process.env.FOUNDER_SETUP_TOKEN = "";
     await new Promise((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
     req.session.admin = { id:user.id, email:user.email, role:user.role, displayName:user.display_name, isFounder:true };
     req.session.csrfToken = crypto.randomBytes(32).toString("hex");
