@@ -6,7 +6,7 @@
   root.dataset.theme = initialTheme;
   const syncBrandLogo = (theme) => {
     const dark = theme === "dark";
-    const logoPath = dark ? "/logo-dark.svg?v=2" : "/logo.svg?v=2";
+    const logoPath = dark ? "/logo-dark.svg?v=20261218-brand" : "/logo.svg?v=20261218-brand";
     document.querySelectorAll(".header .brand img, .footer .footer-top img").forEach((logo) => {
       logo.src = logoPath;
       logo.dataset.themeLogo = theme;
