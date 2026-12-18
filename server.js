@@ -164,10 +164,12 @@ app.get("/api/content", dbRequired, asyncRoute(async (req, res) => {
   res.json({ items });
 }));
 
-app.get("/api/admin/csrf", dbRequired, sessionRequired, (req, res) => {
+app.get("/api/admin/csrf", dbRequired, sessionRequired, asyncRoute(async (req, res) => {
   if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString("hex");
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
   res.json({ csrfToken: req.session.csrfToken });
-});
+}));
 
 // One-time founder bootstrap. It is available only while the admin table is empty.
 app.post("/api/admin/setup", dbRequired, sessionRequired, csrfRequired, asyncRoute(async (req, res) => {
