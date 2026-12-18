@@ -380,7 +380,7 @@ app.post("/api/admin/users", dbRequired, sessionRequired, adminRequired, superRe
 app.get("/admin/setup", (_req, res) => { res.setHeader("Cache-Control", "no-store"); res.sendFile(path.join(PUBLIC_DIR, "setup.html")); });
 app.get("/admin", (_req, res) => { res.setHeader("Cache-Control", "no-store"); res.sendFile(path.join(PUBLIC_DIR, "admin.html")); });
 app.get("/content/:slug", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "content.html")));
-app.use(express.static(PUBLIC_DIR, { extensions:["html"], maxAge:process.env.NODE_ENV === "production" ? "1h" : 0, setHeaders(res, filePath) { if (/\\/(admin|auth)\\.(js|css)$/.test(filePath)) res.setHeader("Cache-Control", "no-store"); } }));
+app.use(express.static(PUBLIC_DIR, { extensions:["html"], maxAge:process.env.NODE_ENV === "production" ? "1h" : 0, setHeaders(res, filePath) { if (["/admin.js","/auth.js","/admin.css","/auth.css"].some(suffix => filePath.endsWith(suffix))) res.setHeader("Cache-Control", "no-store"); }}));
 app.get("*", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.html")));
 app.use((error, _req, res, _next) => {
   console.error("Request error:", error.message);
