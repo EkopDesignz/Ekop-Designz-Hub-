@@ -1,7 +1,7 @@
 name: Website CI
 on:
   push:
-    branches: [main, feature/admin-cms-foundation, feature/cms-public-integration]
+    branches: [main, feature/admin-cms-foundation, feature/cms-public-integration, fix/staging-neon-security]
   pull_request:
     branches: [main]
 jobs:
@@ -18,6 +18,7 @@ jobs:
         run: |
           node --check server.js
           node --check auth.js
+          node --check public/setup.js
           node --check public/auth.js
           node --check public/cms-public.js
           node --check public/content.js
@@ -29,3 +30,6 @@ jobs:
           node --check scripts/create-admin.js
       - name: Validate package metadata
         run: node -e "JSON.parse(require('fs').readFileSync('package.json','utf8')); console.log('package.json is valid')"
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
