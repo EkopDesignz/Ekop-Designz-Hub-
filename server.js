@@ -104,6 +104,15 @@ function isFounderAdmin(admin) {
   const founderEmail = String(process.env.FOUNDER_EMAIL || "").trim().toLowerCase();
   return Boolean(founderEmail && admin && admin.role === "super_admin" && String(admin.email || "").toLowerCase() === founderEmail);
 }
+function sameOriginRequired(req, res, next) {
+  const origin = req.get("origin");
+  const expected = req.protocol + "://" + req.get("host");
+  const fetchSite = req.get("sec-fetch-site");
+  if (!origin || origin !== expected || (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none")) {
+    return res.status(403).json({ error: "Sign-in request origin could not be verified. Open the Control Centre directly and try again." });
+  }
+  next();
+}
 function csrfRequired(req, res, next) {
   const origin = req.get("origin");
   const expected = req.protocol + "://" + req.get("host");
@@ -221,7 +230,7 @@ app.post("/api/admin/setup", dbRequired, sessionRequired, csrfRequired, asyncRou
     client.release();
   }
 }));
-app.post("/api/admin/login", dbRequired, sessionRequired, limiter, csrfRequired, asyncRoute(async (req, res) => {
+app.post("/api/admin/login", dbRequired, sessionRequired, limiter, sameOriginRequired, asyncRoute(async (req, res) => {
   const email = String(req.body.email || "").trim().toLowerCase();
   const password = String(req.body.password || "");
   if (!email || !password || password.length > 200) return res.status(400).json({ error: "Enter your admin email and password." });
@@ -233,6 +242,8 @@ app.post("/api/admin/login", dbRequired, sessionRequired, limiter, csrfRequired,
   req.session.admin = { id: user.id, email: user.email, role: user.role, displayName: user.display_name, isFounder: isFounderAdmin(user) };
   req.session.csrfToken = crypto.randomBytes(32).toString("hex");
   await pool.query("UPDATE admin_users SET last_login_at=NOW() WHERE id=$1", [user.id]);
+  await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
   res.json({ admin: req.session.admin, csrfToken: req.session.csrfToken });
 }));
 app.get("/api/admin/me", dbRequired, sessionRequired, adminRequired, (req, res) => res.json({ admin: { ...req.session.admin, isFounder: isFounderAdmin(req.session.admin) }, csrfToken: req.session.csrfToken }));
@@ -366,10 +377,10 @@ app.post("/api/admin/users", dbRequired, sessionRequired, adminRequired, superRe
   res.status(201).json({ user:result.rows[0] });
 }));
 
-app.get("/admin/setup", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "setup.html")));
-app.get("/admin", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "admin.html")));
+app.get("/admin/setup", (_req, res) => { res.setHeader("Cache-Control", "no-store"); res.sendFile(path.join(PUBLIC_DIR, "setup.html")); });
+app.get("/admin", (_req, res) => { res.setHeader("Cache-Control", "no-store"); res.sendFile(path.join(PUBLIC_DIR, "admin.html")); });
 app.get("/content/:slug", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "content.html")));
-app.use(express.static(PUBLIC_DIR, { extensions:["html"], maxAge:process.env.NODE_ENV === "production" ? "1h" : 0 }));
+app.use(express.static(PUBLIC_DIR, { extensions:["html"], maxAge:process.env.NODE_ENV === "production" ? "1h" : 0, setHeaders(res, filePath) { if (/\\/(admin|auth)\\.(js|css)$/.test(filePath)) res.setHeader("Cache-Control", "no-store"); } }));
 app.get("*", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.html")));
 app.use((error, _req, res, _next) => {
   console.error("Request error:", error.message);
