@@ -6,9 +6,13 @@ if (!process.env.DATABASE_URL) {
   console.error("DATABASE_URL is required. No database changes were made.");
   process.exit(1);
 }
+if (process.env.PGSSL !== "true") {
+  console.error("PGSSL=true is required for Neon PostgreSQL migrations. No database changes were made.");
+  process.exit(1);
+}
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.PGSSL === "true" ? { rejectUnauthorized: false } : undefined
+  ssl: { rejectUnauthorized: false }
 });
 (async () => {
   try {

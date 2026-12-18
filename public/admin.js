@@ -2,11 +2,18 @@
  const $=s=>document.querySelector(s);
  let csrfToken="",currentAdmin=null,items=[];
  const typeNames={page:"Page",product:"Product",event:"Event",course:"Course",project:"Project",insight:"Insight"};
- async function request(url,options){
-  options=options||{};const headers=Object.assign({"Content-Type":"application/json"},options.headers||{});
-  if(options.method&&options.method!=="GET"&&csrfToken)headers["X-CSRF-Token"]=csrfToken;
+ async function request(url,options,retried){
+  options=options||{};
+  const isLogin=url==="/api/admin/login";
+  if(options.method&&options.method!=="GET"&&!isLogin&&!csrfToken)await getCsrf();
+  const headers=Object.assign({"Content-Type":"application/json"},options.headers||{});
+  if(options.method&&options.method!=="GET"&&!isLogin&&csrfToken)headers["X-CSRF-Token"]=csrfToken;
   const response=await fetch(url,Object.assign({credentials:"same-origin"},options,{headers}));
-  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Something went wrong.");return data;
+  const data=await response.json().catch(()=>({}));
+  if(response.status===403&&!retried&&String(data.error||"").toLowerCase().includes("security token")){
+   await getCsrf();return request(url,options,true);
+  }
+  if(!response.ok)throw new Error(data.error||"Something went wrong.");return data;
  }
  function safe(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
  function renderMarkdown(source){
@@ -37,7 +44,7 @@
   document.querySelectorAll(".side-link[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===name));
   $("#pageTitle").textContent=name==="create"?"Content studio":name==="users"?"Team & access":name==="audit"?"Audit history":"Content library";
  }
- async function getCsrf(){const d=await request("/api/admin/csrf");csrfToken=d.csrfToken;}
+ async function getCsrf(){const response=await fetch("/api/admin/csrf",{credentials:"same-origin",cache:"no-store"});const d=await response.json().catch(()=>({}));if(!response.ok||!d.csrfToken)throw new Error(d.error||"Could not refresh the security session.");csrfToken=d.csrfToken;}
  async function enter(admin){
   currentAdmin=admin;$("#loginPanel").hidden=true;$("#workspace").hidden=false;
   $("#adminIdentity").textContent=admin.displayName+" · "+admin.role.replace("_"," ")+(admin.isFounder?" · Founder":"");$("#logoutBtn").hidden=false;

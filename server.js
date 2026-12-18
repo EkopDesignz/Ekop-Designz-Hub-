@@ -17,12 +17,26 @@ const { registerAuthRoutes } = require("./auth");
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, "public");
+if (process.env.DATABASE_URL && process.env.PGSSL !== "true") {
+  throw new Error("PGSSL=true is required for Neon PostgreSQL connections.");
+}
+const rawOrigins = (process.env.CORS_ORIGIN || "").split(",").map(x => x.trim()).filter(Boolean);
+const allowedOrigins = rawOrigins.length ? rawOrigins : (process.env.NODE_ENV === "production" ? [] : ["http://localhost:3000"]);
+if (process.env.NODE_ENV === "production" && allowedOrigins.length === 0) {
+  throw new Error("CORS_ORIGIN must explicitly list the allowed production origin(s).");
+}
+for (const origin of allowedOrigins) {
+  let parsed;
+  try { parsed = new URL(origin); } catch (_) { throw new Error("CORS_ORIGIN must contain comma-separated origin URLs only."); }
+  if (!["http:", "https:"].includes(parsed.protocol) || parsed.origin !== origin || origin === "*") {
+    throw new Error("CORS_ORIGIN entries must be exact http(s) origins without paths or wildcards.");
+  }
+}
 const pool = process.env.DATABASE_URL ? new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.PGSSL === "true" ? { rejectUnauthorized: false } : undefined,
+  ssl: { rejectUnauthorized: false },
   max: 5, idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000
 }) : null;
-const allowedOrigins = (process.env.CORS_ORIGIN || "").split(",").map(x => x.trim()).filter(Boolean);
 const sessionSecret = process.env.SESSION_SECRET || "";
 const sessionReady = Boolean(pool && sessionSecret.length >= 32);
 const storageReady = Boolean(process.env.AWS_ENDPOINT_URL_S3 && process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY && process.env.AWS_S3_BUCKET);
@@ -36,7 +50,7 @@ app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) return callback(null, true);
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
     return callback(new Error("Origin is not allowed by CORS"));
   }
 }));
@@ -89,6 +103,15 @@ const superRequired = (req, res, next) => req.session && req.session.admin && re
 function isFounderAdmin(admin) {
   const founderEmail = String(process.env.FOUNDER_EMAIL || "").trim().toLowerCase();
   return Boolean(founderEmail && admin && admin.role === "super_admin" && String(admin.email || "").toLowerCase() === founderEmail);
+}
+function sameOriginRequired(req, res, next) {
+  const origin = req.get("origin");
+  const expected = req.protocol + "://" + req.get("host");
+  const fetchSite = req.get("sec-fetch-site");
+  if (!origin || origin !== expected || (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none")) {
+    return res.status(403).json({ error: "Sign-in request origin could not be verified. Open the Control Centre directly and try again." });
+  }
+  next();
 }
 function csrfRequired(req, res, next) {
   const origin = req.get("origin");
@@ -150,12 +173,16 @@ app.get("/api/content", dbRequired, asyncRoute(async (req, res) => {
   res.json({ items });
 }));
 
-app.get("/api/admin/csrf", dbRequired, sessionRequired, (req, res) => {
+app.get("/api/admin/csrf", dbRequired, sessionRequired, asyncRoute(async (req, res) => {
   if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString("hex");
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
   res.json({ csrfToken: req.session.csrfToken });
-});
+}));
 
-// One-time founder bootstrap. It is available only while the admin table is empty.
+// One-time founder bootstrap. Normally the admin table must be empty.
+ // A staging-only exception permits exactly one pre-existing designated site-admin record,
+ // so the founder can be provisioned before that account is demoted.
 app.post("/api/admin/setup", dbRequired, sessionRequired, csrfRequired, asyncRoute(async (req, res) => {
   const expectedToken = String(process.env.FOUNDER_SETUP_TOKEN || "");
   const suppliedToken = String((req.body || {}).setup_token || "");
@@ -176,10 +203,20 @@ app.post("/api/admin/setup", dbRequired, sessionRequired, csrfRequired, asyncRou
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(71930420261208)");
-    const count = await client.query("SELECT COUNT(*)::int AS count FROM admin_users");
-    if (count.rows[0].count !== 0) {
+    const existing = await client.query("SELECT email,role,is_active FROM admin_users ORDER BY id");
+    const allowedExistingEmail = String(process.env.FOUNDER_SETUP_ALLOWED_EXISTING_ADMIN_EMAIL || "").trim().toLowerCase();
+    const existingAdmins = existing.rows;
+    const founderAlreadyExists = existingAdmins.some(row => String(row.email || "").trim().toLowerCase() === founderEmail);
+    const safeStagingHandoff = process.env.FOUNDER_SETUP_ALLOW_EXISTING_ADMIN_HANDOFF === "true"
+      && allowedExistingEmail
+      && existingAdmins.length === 1
+      && String(existingAdmins[0].email || "").trim().toLowerCase() === allowedExistingEmail
+      && existingAdmins[0].role === "super_admin"
+      && existingAdmins[0].is_active === true
+      && !founderAlreadyExists;
+    if (founderAlreadyExists || (existingAdmins.length !== 0 && !safeStagingHandoff)) {
       await client.query("ROLLBACK");
-      return res.status(409).json({ error: "Founder setup has already been completed. Sign in at the control centre." });
+      return res.status(409).json({ error: "Founder setup is unavailable because administrator records already exist. Contact the system owner." });
     }
     const passwordHash = await bcrypt.hash(password, 12);
     const inserted = await client.query(
@@ -192,9 +229,13 @@ app.post("/api/admin/setup", dbRequired, sessionRequired, csrfRequired, asyncRou
       [user.id, user.email, JSON.stringify({ role: "super_admin", method: "one_time_setup" }), req.ip]
     );
     await client.query("COMMIT");
+    // The empty-admin-table guard makes setup one-time; clear the in-process token immediately after success.
+    process.env.FOUNDER_SETUP_TOKEN = "";
     await new Promise((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
     req.session.admin = { id:user.id, email:user.email, role:user.role, displayName:user.display_name, isFounder:true };
     req.session.csrfToken = crypto.randomBytes(32).toString("hex");
+    await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
     res.status(201).json({ admin:req.session.admin, csrfToken:req.session.csrfToken });
   } catch (error) {
     try { await client.query("ROLLBACK"); } catch (_) {}
@@ -203,7 +244,7 @@ app.post("/api/admin/setup", dbRequired, sessionRequired, csrfRequired, asyncRou
     client.release();
   }
 }));
-app.post("/api/admin/login", dbRequired, sessionRequired, limiter, csrfRequired, asyncRoute(async (req, res) => {
+app.post("/api/admin/login", dbRequired, sessionRequired, limiter, sameOriginRequired, asyncRoute(async (req, res) => {
   const email = String(req.body.email || "").trim().toLowerCase();
   const password = String(req.body.password || "");
   if (!email || !password || password.length > 200) return res.status(400).json({ error: "Enter your admin email and password." });
@@ -215,6 +256,8 @@ app.post("/api/admin/login", dbRequired, sessionRequired, limiter, csrfRequired,
   req.session.admin = { id: user.id, email: user.email, role: user.role, displayName: user.display_name, isFounder: isFounderAdmin(user) };
   req.session.csrfToken = crypto.randomBytes(32).toString("hex");
   await pool.query("UPDATE admin_users SET last_login_at=NOW() WHERE id=$1", [user.id]);
+  await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
   res.json({ admin: req.session.admin, csrfToken: req.session.csrfToken });
 }));
 app.get("/api/admin/me", dbRequired, sessionRequired, adminRequired, (req, res) => res.json({ admin: { ...req.session.admin, isFounder: isFounderAdmin(req.session.admin) }, csrfToken: req.session.csrfToken }));
@@ -348,10 +391,10 @@ app.post("/api/admin/users", dbRequired, sessionRequired, adminRequired, superRe
   res.status(201).json({ user:result.rows[0] });
 }));
 
-app.get("/admin/setup", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "setup.html")));
-app.get("/admin", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "admin.html")));
+app.get("/admin/setup", (_req, res) => { res.setHeader("Cache-Control", "no-store"); res.sendFile(path.join(PUBLIC_DIR, "setup.html")); });
+app.get("/admin", (_req, res) => { res.setHeader("Cache-Control", "no-store"); res.sendFile(path.join(PUBLIC_DIR, "admin.html")); });
 app.get("/content/:slug", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "content.html")));
-app.use(express.static(PUBLIC_DIR, { extensions:["html"], maxAge:process.env.NODE_ENV === "production" ? "1h" : 0 }));
+app.use(express.static(PUBLIC_DIR, { extensions:["html"], maxAge:process.env.NODE_ENV === "production" ? "1h" : 0, setHeaders(res, filePath) { if (["/admin.js","/auth.js","/admin.css","/auth.css"].some(suffix => filePath.endsWith(suffix))) res.setHeader("Cache-Control", "no-store"); }}));
 app.get("*", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.html")));
 app.use((error, _req, res, _next) => {
   console.error("Request error:", error.message);

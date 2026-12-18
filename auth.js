@@ -5,11 +5,13 @@ const accountLimiter = rateLimit({windowMs:15*60*1000,limit:8,standardHeaders:"d
 
 function registerAuthRoutes(app, { pool, sessionReady, csrfRequired }) {
   const unavailable = (_req,res,next) => sessionReady ? next() : res.status(503).json({error:"Account services are not configured yet."});
-  const csrfToken = (req,res) => {
-    if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString("hex");
-    res.json({csrfToken:req.session.csrfToken});
-  };
   const asyncRoute = fn => (req,res,next) => Promise.resolve(fn(req,res,next)).catch(next);
+  const csrfToken = asyncRoute(async (req,res) => {
+    if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString("hex");
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+    await new Promise((resolve,reject)=>req.session.save(error=>error?reject(error):resolve()));
+    res.json({csrfToken:req.session.csrfToken});
+  });
   const safeUser = u => ({id:u.id,email:u.email,displayName:u.display_name,provider:u.google_sub?"google":"password"});
   app.get("/api/auth/csrf", unavailable, csrfToken);
 
