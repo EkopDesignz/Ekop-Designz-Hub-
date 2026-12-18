@@ -222,6 +222,8 @@ app.post("/api/admin/setup", dbRequired, sessionRequired, csrfRequired, asyncRou
     await new Promise((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
     req.session.admin = { id:user.id, email:user.email, role:user.role, displayName:user.display_name, isFounder:true };
     req.session.csrfToken = crypto.randomBytes(32).toString("hex");
+    await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
     res.status(201).json({ admin:req.session.admin, csrfToken:req.session.csrfToken });
   } catch (error) {
     try { await client.query("ROLLBACK"); } catch (_) {}
