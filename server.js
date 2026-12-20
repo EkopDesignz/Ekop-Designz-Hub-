@@ -43,7 +43,7 @@ const storageReady = Boolean(process.env.AWS_ENDPOINT_URL_S3 && process.env.AWS_
 const storage = storageReady ? new S3Client({ region: process.env.AWS_REGION || "eu-central-1", endpoint: process.env.AWS_ENDPOINT_URL_S3, forcePathStyle: true, credentials: { accessKeyId: process.env.AWS_ACCESS_KEY_ID, secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY } }) : null;
 const types = ["page","product","event","course","project","insight"];
 const statuses = ["draft","review","scheduled","published","archived"];
-const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: "draft-8", legacyHeaders: false });
+const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: "draft-8", legacyHeaders: false, handler: (_req, res) => res.status(429).json({ error: "Too many sign-in attempts. Please wait 15 minutes before trying again." }) });
 
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
