@@ -30,6 +30,10 @@ Visit our official website:
 
 **https://www.ekopdesignzhub.org/**
 
+Live deployment (Render):
+
+**https://ekop-designz-hub.onrender.com/**
+
 For enquiries and collaborations:
 
 **cs@ekopdesignzhub.org**
