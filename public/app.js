@@ -10,7 +10,7 @@
     document.querySelectorAll(".header .brand img, .footer .footer-top img").forEach((logo) => {
       logo.src = logoPath;
       logo.dataset.themeLogo = theme;
-      logo.alt = "Ekop Designz Hub — Think Tech. Create Impact.";
+      logo.alt = "Ekop Designz Hub — Think Tech | Think Ekop.";
     });
   };
   syncBrandLogo(initialTheme);
@@ -189,10 +189,24 @@
     document.addEventListener("keydown", event => {
       if (event.key === "Escape") {
         closeMega();
+        if (menu && nav.classList.contains("open")) {
+          nav.classList.remove("open");
+          menu.setAttribute("aria-expanded", "false");
+          menu.setAttribute("aria-label", "Open navigation");
+          menu.innerHTML = iconSvg("menu");
+        }
         trigger.focus();
       }
     });
-    dropdown.querySelectorAll(".mega-menu a").forEach(link => link.addEventListener("click", closeMega));
+    dropdown.querySelectorAll(".mega-menu a").forEach(link => link.addEventListener("click", () => {
+      closeMega();
+      if (menu) {
+        nav.classList.remove("open");
+        menu.setAttribute("aria-expanded", "false");
+        menu.setAttribute("aria-label", "Open navigation");
+        menu.innerHTML = iconSvg("menu");
+      }
+    }));
     if (menu) menu.addEventListener("click", closeMega);
     nav.insertBefore(dropdown, nav.querySelector(".navbutton") || null);
   }
