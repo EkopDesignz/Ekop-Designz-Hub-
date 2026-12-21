@@ -46,12 +46,19 @@
  }
  async function getCsrf(){const response=await fetch("/api/admin/csrf",{credentials:"same-origin",cache:"no-store"});const d=await response.json().catch(()=>({}));if(!response.ok||!d.csrfToken)throw new Error(d.error||"Could not refresh the security session.");csrfToken=d.csrfToken;}
  async function enter(admin){
+  // Authentication has succeeded at this point. Keep the workspace visible even
+  // if a secondary dashboard request (summary, team list or content list) fails.
   currentAdmin=admin;$("#loginPanel").hidden=true;$("#workspace").hidden=false;
   $("#adminIdentity").textContent=admin.displayName+" · "+admin.role.replace("_"," ")+(admin.isFounder?" · Founder":"");$("#logoutBtn").hidden=false;
-  if(admin.role==="super_admin"){document.querySelectorAll(".super-only").forEach(el=>el.hidden=false);await loadUsers();}
+  if(admin.role==="super_admin"){
+   document.querySelectorAll(".super-only").forEach(el=>el.hidden=false);
+   await loadUsers();
+  }
   await loadSummary();
   $("#userForm").querySelector('[name="role"]').value="admin";
-  await loadContent();showView("content");
+  showView("content");
+  try{await loadContent();}
+  catch(error){notice("You are signed in, but the content library could not load: "+error.message);}
  }
  async function check(){try{const d=await request("/api/admin/me");csrfToken=d.csrfToken;await enter(d.admin);}catch(_){try{await getCsrf();}catch(e){$("#loginMessage").textContent=e.message;}}}
  async function loadSummary(){
