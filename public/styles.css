@@ -425,3 +425,19 @@ body{background:var(--paper);color:var(--ink)}
 
 :root[data-theme="dark"] .brand img{content:url('/logo-dark.svg')}
 :root[data-theme="dark"] .footer-top img{content:url('/logo-dark.svg');filter:none}
+
+/* Unified mobile navigation — shared across every public page. */
+@media(max-width:640px){
+  .navlinks{max-height:calc(100dvh - 72px);overflow-y:auto;overscroll-behavior:contain;padding:18px 20px 25px;}
+  .navlinks>a:not(.navbutton){min-height:50px;display:flex;align-items:center;font-size:16px;font-weight:600;padding:14px 0;border-bottom:1px solid var(--line);}
+  .navlinks .nav-dropdown{width:100%;border-bottom:1px solid var(--line);}
+  .navlinks .nav-drop-trigger{min-height:50px;display:flex;align-items:center;justify-content:space-between;padding:14px 0;font-size:16px;font-weight:600;}
+  .navlinks .nav-drop-trigger svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;transition:transform .2s ease;}
+  .navlinks .nav-dropdown.expanded .nav-drop-trigger svg{transform:rotate(180deg);}
+  .navlinks .mega-menu{grid-template-columns:1fr;gap:12px;padding:10px 0 16px;}
+  .navlinks .mega-intro{display:none;}
+  .navlinks .mega-links{padding:8px 0;gap:12px;}
+  .navlinks .mega-links>a{display:block;padding:5px 0;font-size:14px;}
+  .navlinks .mega-links>a small{font-size:11px;}
+  .navlinks .navbutton{display:flex;align-items:center;justify-content:space-between;min-height:54px;margin-top:18px;padding:16px 18px;border:0;font-size:16px;font-weight:700;}
+}
