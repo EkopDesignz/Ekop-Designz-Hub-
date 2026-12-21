@@ -1,6 +1,6 @@
 # Ekop Designz Hub
 
-**Think Tech. Create Impact.**
+**Think Tech | Think Ekop.**
 
 Ekop Designz Hub is a creative technology and innovation hub focused on turning ideas into meaningful digital experiences, products and opportunities.
 
@@ -32,8 +32,13 @@ Visit our official website:
 
 For enquiries and collaborations:
 
-**cs@ekopdesignzhub.org**
+**ekopdesignzhub@gmail.com**
 
 ---
 
-© Ekop Designz Hub. Think Tech. Create Impact.
+© Ekop Designz Hub. Think Tech | Think Ekop.
+
+
+## Ecosystem Architecture
+
+Ekop Designz Hub is the factory: it builds and maintains products. D'EKOPS is the product and movement layer that distributes, activates and connects people to those products. OrPath, Sets, Trios and Ekopteach are tools within the wider D'EKOPS ecosystem. See [docs/ECOSYSTEM_ARCHITECTURE.md](docs/ECOSYSTEM_ARCHITECTURE.md) for the system map, boundaries and governance.
